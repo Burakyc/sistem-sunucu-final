@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sistem ve Sunucu Yönetimi — Çalışma Terminali</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#11161d; --panel2:#1a2129; --line:#232c36;
+    --txt:#d7dee6; --muted:#7d8a97; --dim:#4a5663;
+    --acc:#3ecf8e; --acc-soft:rgba(62,207,142,.12);
+    --amber:#e8b339; --ok:#3ecf8e; --bad:#e05a5a;
+    --g1:#4fb8e7; --g2:#e0707c; --g3:#e8b339; --g4:#7ed07e; --g5:#a98ee6; --g6:#43c3b4;
+    --g7:#d98ee0; --g8:#f0985a; --g9:#6fa8ff; --g10:#ef8da0; --g11:#a3d977; --g12:#5ccfe6;
+    --g13:#f5d76e; --g14:#8fd3b6; --g15:#c9a7f5; --g16:#e6b89c;
+    --mono:'Cascadia Code','JetBrains Mono',Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  body{font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh;
+       background-image:radial-gradient(ellipse 70% 40% at 50% -10%, rgba(62,207,142,.06), transparent);}
+  .wrap{max-width:780px; margin:0 auto; padding:14px 16px 100px;}
+
+  /* ---- terminal header ---- */
+  .term{background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:16px;}
+  .term-bar{display:flex; align-items:center; gap:6px; padding:9px 12px; background:var(--panel2); border-bottom:1px solid var(--line);}
+  .dot{width:11px; height:11px; border-radius:50%;}
+  .dot.r{background:#df5f56;} .dot.y{background:#e0b341;} .dot.g{background:#5fb85f;}
+  .term-title{margin-left:auto; font-family:var(--mono); font-size:.68rem; color:var(--dim);}
+  .term-body{padding:14px 16px 16px; font-family:var(--mono);}
+  .prompt{font-size:.82rem; color:var(--muted);}
+  .prompt .usr{color:var(--acc);} .prompt .path{color:var(--g1);}
+  .term-body h1{font-size:1.15rem; font-weight:600; margin:6px 0 4px; color:#eef3f8; letter-spacing:.2px;}
+  .term-body h1 .cursor{display:inline-block; width:9px; height:1.05em; background:var(--acc); vertical-align:text-bottom; margin-left:5px; animation:blink 1.1s steps(1) infinite;}
+  @keyframes blink{50%{opacity:0;}}
+  .term-body .meta{font-size:.7rem; color:var(--muted); line-height:1.6;}
+  .term-body .meta b{color:var(--amber); font-weight:600;}
+
+  /* ---- tabs ---- */
+  .tabs{display:flex; gap:8px; margin-bottom:14px;}
+  .tab{flex:1; padding:11px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--muted);
+       font-size:.92rem; font-weight:600; cursor:pointer; transition:.18s; font-family:inherit;}
+  .tab:hover{border-color:#34404d;}
+  .tab.active{background:var(--acc-soft); color:var(--acc); border-color:var(--acc);}
+
+  /* ---- controls ---- */
+  .controls{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; align-items:center;}
+  select{flex:1; min-width:160px; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--panel);
+         color:var(--txt); font-size:.88rem; font-family:inherit; outline:none;}
+  select:focus{border-color:var(--acc);}
+  .toggle{display:flex; align-items:center; gap:7px; background:var(--panel); padding:9px 12px; border-radius:8px;
+          cursor:pointer; font-size:.8rem; user-select:none; border:1px solid var(--line); color:var(--muted);}
+  .toggle input[type=checkbox]{accent-color:var(--acc); width:16px; height:16px; cursor:pointer;}
+  .toggle input[type=range]{accent-color:var(--acc); width:78px; cursor:pointer;}
+  .btn{padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); color:var(--txt);
+       font-size:.84rem; font-weight:600; cursor:pointer; font-family:inherit; transition:.15s;}
+  .btn:hover{border-color:#3a4754;}
+  .btn.primary{background:var(--acc); border-color:var(--acc); color:#06281a;}
+  .btn.ghost-red{background:transparent; border-color:#5c2e2e; color:#d98c8c;}
+
+  /* ---- progress ---- */
+  .pbar{height:4px; background:var(--panel2); border-radius:99px; overflow:hidden; margin-bottom:12px;}
+  .pbar>div{height:100%; background:linear-gradient(90deg,var(--acc),var(--g6)); border-radius:99px; transition:width .25s;}
+
+  /* ---- question card ---- */
+  .qcard{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 18px 16px; position:relative;
+         animation:slideIn .22s ease; overflow:hidden; touch-action:pan-y;}
+  .qcard::before{content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--gc,var(--acc));}
+  @keyframes slideIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+  .badges{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:13px; font-family:var(--mono);}
+  .badge{font-size:.64rem; font-weight:600; padding:4px 9px; border-radius:5px; letter-spacing:.4px;
+         background:var(--panel2); color:var(--muted); border:1px solid var(--line);}
+  .badge.grp{color:var(--gc); border-color:color-mix(in srgb, var(--gc) 40%, transparent);}
+  .qtext{font-size:.98rem; line-height:1.6; margin-bottom:15px; white-space:pre-line;}
+  .qtext .qno{font-family:var(--mono); color:var(--acc); font-weight:600;}
+  .qtext code, .opt code{font-family:var(--mono); font-size:.85em; background:#0d1319; border:1px solid var(--line);
+        border-radius:4px; padding:1px 5px; color:var(--amber); white-space:pre-wrap;}
+  pre.cfg{font-family:var(--mono); font-size:.8rem; background:#0a0f15; border:1px solid var(--line); border-left:3px solid var(--amber);
+        border-radius:6px; padding:10px 13px; margin:10px 0 4px; color:#cfd8a8; line-height:1.55; overflow-x:auto; white-space:pre;}
+  .opts{display:flex; flex-direction:column; gap:8px;}
+  .opt{display:flex; gap:11px; align-items:flex-start; padding:11px 13px; border-radius:8px; background:var(--panel2);
+       border:1px solid var(--line); cursor:pointer; font-size:.9rem; line-height:1.45; transition:.13s;}
+  .opt .letter{font-family:var(--mono); font-weight:700; color:var(--dim); min-width:18px;}
+  .opt:hover{border-color:#3d4b59; background:#1e2630;}
+  .opt.correct{background:rgba(62,207,142,.1); border-color:var(--ok);}
+  .opt.correct .letter{color:var(--ok);}
+  .opt.wrong{background:rgba(224,90,90,.1); border-color:var(--bad);}
+  .opt.wrong .letter{color:var(--bad);}
+  .opt.locked{cursor:default;}
+  .expl{margin-top:14px; padding:12px 14px; border-radius:8px; background:#0e1813; border:1px solid #1f3a2c;
+        font-size:.84rem; line-height:1.55; color:#a8cfb8;}
+  .expl .tag{font-family:var(--mono); font-size:.68rem; color:var(--ok); display:block; margin-bottom:5px; letter-spacing:.5px;}
+
+  .navrow{display:flex; gap:8px; margin-top:15px;}
+  .navrow .btn{flex:1; padding:12px;}
+  .counter{text-align:center; color:var(--muted); font-size:.76rem; margin-top:10px; font-family:var(--mono);}
+  .swipehint{text-align:center; color:var(--dim); font-size:.68rem; margin-top:4px;}
+
+  /* ---- map grid ---- */
+  .gridtitle{margin:20px 0 8px; font-size:.7rem; color:var(--dim); font-weight:600; text-transform:uppercase;
+             letter-spacing:1px; font-family:var(--mono);}
+  .qgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(40px,1fr)); gap:6px;}
+  .qbox{aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:6px; background:var(--panel);
+        color:var(--dim); font-size:.74rem; font-weight:600; cursor:pointer; border:1px solid var(--line);
+        transition:.13s; font-family:var(--mono);}
+  .qbox:hover{border-color:#3d4b59;}
+  .qbox.current{border-color:var(--acc); color:var(--acc); box-shadow:0 0 0 1px var(--acc);}
+  .qbox.ok{background:rgba(62,207,142,.12); color:var(--ok); border-color:#1f4733;}
+  .qbox.bad{background:rgba(224,90,90,.12); color:var(--bad); border-color:#4a2626;}
+  .qbox.learn{background:var(--acc-soft); color:var(--g6); border-color:#1d4039;}
+
+  /* ---- result ---- */
+  .result{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:30px 20px; text-align:center; animation:slideIn .25s;}
+  .result h2{font-size:1.2rem; margin-bottom:18px; font-weight:600;}
+  .ring-wrap{position:relative; width:150px; height:150px; margin:0 auto 16px;}
+  .ring-wrap svg{transform:rotate(-90deg);}
+  .ring-bg{fill:none; stroke:var(--panel2); stroke-width:10;}
+  .ring-fg{fill:none; stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset .8s ease;}
+  .ring-txt{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .ring-txt .pct{font-size:2rem; font-weight:700; font-family:var(--mono);}
+  .ring-txt .lbl{font-size:.66rem; color:var(--muted); font-family:var(--mono); letter-spacing:1px;}
+  .rmsg{color:var(--muted); font-size:.86rem; margin-bottom:18px;}
+  .rstats{display:flex; justify-content:center; gap:12px; margin-bottom:22px; flex-wrap:wrap;}
+  .rstat{background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:11px 20px; min-width:86px;}
+  .rstat .num{font-size:1.4rem; font-weight:700; font-family:var(--mono);}
+  .rstat .lbl{font-size:.66rem; color:var(--muted); letter-spacing:.5px; margin-top:2px;}
+  .num.g{color:var(--ok);} .num.r{color:var(--bad);} .num.y{color:var(--amber);}
+
+  /* ---- auto badge ---- */
+  .autobadge{display:none; position:fixed; top:12px; right:12px; background:var(--panel2); border:1px solid var(--acc);
+             color:var(--acc); font-size:.66rem; font-weight:600; padding:6px 12px; border-radius:6px; z-index:50;
+             font-family:var(--mono); animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
+
+  /* ---- summaries ---- */
+  .note{background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--g1); border-radius:8px;
+        padding:11px 14px; font-size:.8rem; color:var(--muted); margin-bottom:13px; line-height:1.5;}
+  .sumpills{display:flex; gap:7px; overflow-x:auto; padding-bottom:8px; margin-bottom:12px; scrollbar-width:thin;}
+  .pill{flex-shrink:0; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--panel);
+        color:var(--muted); font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; font-family:inherit; transition:.15s;}
+  .pill .dotc{display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; background:var(--pc,var(--acc));}
+  .pill.active{background:var(--panel2); color:var(--txt); border-color:var(--pc,var(--acc));}
+  .sumcard{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:22px; line-height:1.7;
+           font-size:.9rem; animation:slideIn .22s; position:relative; overflow:hidden;}
+  .sumcard::before{content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--gc,var(--acc));}
+  .sumcard h2{font-size:1.02rem; margin-bottom:3px; color:#eef3f8; font-weight:600;}
+  .sumcard .sub{color:var(--muted); font-size:.72rem; margin-bottom:15px; font-family:var(--mono);}
+  .sumcard h3{font-size:.88rem; color:var(--gc,var(--acc)); margin:17px 0 6px; font-weight:600;}
+  .sumcard ul{padding-left:20px; margin:6px 0;}
+  .sumcard li{margin-bottom:5px;}
+  .sumcard b{color:var(--amber); font-weight:600;}
+  .sumcard p{margin-bottom:8px;}
+  .sumcard code{font-family:var(--mono); font-size:.84em; background:#0d1319; border:1px solid var(--line);
+        border-radius:4px; padding:1px 5px; color:var(--amber);}
+  .kv{font-family:var(--mono); font-size:.8rem; background:#0a0f15; border:1px solid var(--line); border-radius:6px;
+      padding:10px 13px; margin:8px 0; line-height:1.7; color:#b8c4d0; overflow-x:auto;}
+  .kv b{color:var(--acc);}
+
+  footer{margin-top:26px; text-align:center; font-size:.66rem; color:var(--dim); font-family:var(--mono);}
+  @media(max-width:480px){ .qtext{font-size:.92rem;} .opt{font-size:.85rem;} .term-body h1{font-size:1rem;} }
+</style>
+</head>
+<body>
+<div class="autobadge" id="autoBadge">▸ oto-geçiş aktif</div>
+<div class="wrap">
+
+  <div class="term">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="term-title">root@final-hazirlik:~</span>
+    </div>
+    <div class="term-body">
+      <div class="prompt"><span class="usr">ogrenci@marmara</span>:<span class="path">~/sistem-sunucu</span>$ ./final-calis.sh</div>
+      <h1>Sistem ve Sunucu Yönetimi<span class="cursor"></span></h1>
+      <div class="meta">16 grup sunumu &middot; <b>157 soru</b> &middot; konu özetleri — grup PDF'lerinden derlendi</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tabQuiz" onclick="switchTab('quiz')">⌨ Soru Bankası</button>
+    <button class="tab" id="tabSum" onclick="switchTab('sum')">▤ Konu Özetleri</button>
+  </div>
+
+  <!-- ============ QUIZ ============ -->
+  <div id="quizView">
+    <div class="controls">
+      <select id="filterSel" onchange="restart()">
+        <option value="all">Tüm Sorular (157)</option>
+        <option value="g1">Grup 1 — Ağ Temelleri &amp; IP (8)</option>
+        <option value="g2">Grup 2 — Ağ Güvenliği &amp; Routing (5)</option>
+        <option value="g3">Grup 3 — Sunucu Donanımı (5)</option>
+        <option value="g4">Grup 4 — Sunucu İşletim Sistemleri (8)</option>
+        <option value="g5">Grup 5 — Depolama &amp; Yedekleme (22)</option>
+        <option value="g6">Grup 6 — Sanallaştırma &amp; Bulut (6)</option>
+        <option value="g7">Grup 7 — DNS (14)</option>
+        <option value="g8">Grup 8 — Web Sunucu Mimarileri (15)</option>
+        <option value="g9">Grup 9 — E-Posta Sistemleri (10)</option>
+        <option value="g10">Grup 10 — Mail Güvenliği &amp; Kimlik (10)</option>
+        <option value="g11">Grup 11 — Linux Sistem Güvenliği (13)</option>
+        <option value="g12">Grup 12 — Log Yönetimi &amp; İzleme (6)</option>
+        <option value="g13">Grup 13 — Açık Kaynak Ekosistemi (10)</option>
+        <option value="g14">Grup 14 — Kurumsal Açık Kaynak (5)</option>
+        <option value="g15">Grup 15 — DevOps &amp; CI/CD (15)</option>
+        <option value="g16">Grup 16 — Veri Merkezi Altyapısı (5)</option>
+      </select>
+      <label class="toggle"><input type="checkbox" id="learnChk" onchange="toggleLearn()"> Öğrenme modu</label>
+      <div class="toggle" id="autoWrap" style="display:none">
+        <input type="checkbox" id="autoChk" onchange="toggleAuto()">
+        <span onclick="document.getElementById('autoChk').click()">oto</span>
+        <input type="range" id="autoRange" min="3" max="12" step="1" value="4" oninput="changeSpeed(this.value)">
+        <b id="autoSec" style="min-width:30px; font-family:var(--mono); font-size:.78rem">4s</b>
+      </div>
+      <button class="btn ghost-red" onclick="restart()">↺ Sıfırla</button>
+    </div>
+
+    <div class="pbar"><div id="pFill" style="width:0%"></div></div>
+    <div id="qArea"></div>
+    <div class="gridtitle" id="gridTitle">// soru haritası — kutuya tıklayıp atla</div>
+    <div class="qgrid" id="qGrid"></div>
+  </div>
+
+  <!-- ============ SUMMARIES ============ -->
+  <div id="sumView" style="display:none">
+    <div class="note">Her grubun sunum/rapor içeriği ayrı başlıkta özetlendi. Üstteki sekmelerden geç; mobilde sağa-sola kaydırabilirsin.</div>
+    <div class="sumpills" id="sumPills"></div>
+    <div class="sumcard" id="sumContent"></div>
+  </div>
+
+  <footer>sistem-sunucu final hazırlık &middot; 2025–2026 bahar</footer>
+</div>
+
+<script>
+/* ============================================================
+   SORULAR — grup PDF'lerindeki sorular + cevap anahtarları
+   g: grup no | t: konu etiketi | o: şıklar | a: doğru indeks | e: açıklama
+   ============================================================ */
+const QUESTIONS = [
+
+/* ---------- GRUP 1 — Ağ Temelleri & IP Yapıları ---------- */
+{g:1, t:"IP Adresleme", q:"Bir ağ yöneticisi, şirket ağında bulunan yazıcı, sunucu ve güvenlik kamerası gibi cihazlara IP ataması yapacaktır. Buna göre aşağıdakilerden hangisi IP adresleriyle ilgili doğru bir ifadedir?",
+ o:["IP adresleri OSI modelinin 2. katmanında (Veri İletim Katmanı) çalışır ve cihazların fiziksel adreslerini belirtir.",
+    "Aynı ağdaki tüm cihazlar aynı Host ID'ye sahip olmalıdır, aksi takdirde iletişim kuramazlar.",
+    "IP adresleri, cihazların ağ üzerinde benzersiz şekilde tanımlanmasını sağlayan mantıksal adreslerdir ve Network ID ile Host ID olmak üzere iki ana bölümden oluşur.",
+    "IPv4 adresleri 128 bit uzunluğundadır ve noktalı ondalık formatta yazılır.",
+    "Özel IP adresleri (private IP) internette doğrudan yönlendirilebilir ve her cihaz için benzersiz olmak zorunda değildir."], a:2,
+ e:"IP adresi 3. katmanda (Ağ Katmanı) çalışan MANTIKSAL bir adrestir; fiziksel adres MAC'tir (2. katman). IPv4 32 bit, IPv6 128 bittir. Aynı ağdaki cihazlar aynı Network ID'yi paylaşır ama Host ID'leri farklıdır."},
+
+{g:1, t:"Subnetting", q:"Bir ağ yöneticisi, 192.168.10.0/24 ağını alt ağlara bölerek 8 eşit boyutlu alt ağ oluşturmak istiyor. Bu durumda her bir alt ağdaki kullanılabilir host adresi sayısı kaçtır?",
+ o:["62","30","14","6","2"], a:1,
+ e:"8 alt ağ için 3 bit ödünç alınır: /24 + 3 = /27. Host bitleri 32−27 = 5 → 2⁵−2 = 30 kullanılabilir host (ağ adresi ve broadcast düşülür)."},
+
+{g:1, t:"TCP / UDP", q:"Bir ağ yöneticisi, şirket içinde kullanılan uygulamalardan hangisinin UDP protokolünü kullanmasının daha uygun olacağını değerlendirmektedir.\nBuna göre aşağıdakilerden hangisi UDP'nin tercih edilmesi için en uygun örnektir?",
+ o:["Büyük bir veritabanı yedeğinin eksiksiz olarak başka bir sunucuya aktarılması",
+    "Bir kullanıcının web tarayıcısı ile HTTPS üzerinden internet bankacılığı işlemi yapması",
+    "Bir e-posta sunucusunun iletileri kayıpsız şekilde alıcıya ulaştırması",
+    "Gerçek zamanlı sesli görüşme uygulamasında düşük gecikmeyle veri iletilmesi",
+    "Bir dosyanın FTP ile hatasız biçimde indirilmesi"], a:3,
+ e:"UDP bağlantısızdır, onay/yeniden gönderim yoktur → düşük gecikme. Gerçek zamanlı ses/video için idealdir; ufak paket kaybı tolere edilir ama gecikme edilmez. Diğer seçenekler güvenilirlik ister → TCP."},
+
+{g:1, t:"ICMP / Ping", q:"Bir kullanıcı, ağdaki başka bir cihazın erişilebilir olup olmadığını test etmek için ping komutunu kullanmaktadır.\nPing mekanizması ile ilgili aşağıdaki ifadelerden hangisi doğrudur?",
+ o:["Ping, hedef cihaza TCP SYN paketi göndererek bağlantı kurmaya çalışır.",
+    "Ping, hedef cihaza UDP datagramı gönderir ve portun açık olup olmadığını kontrol eder.",
+    "Ping, ICMP Echo Request mesajı gönderir; hedef cihaz erişilebilirse ICMP Echo Reply mesajı döner.",
+    "Ping yalnızca aynı yerel ağdaki cihazlarda çalışır, farklı ağlara gönderilemez.",
+    "Ping, MAC adresini öğrenmek için ARP Request paketi gönderir."], a:2,
+ e:"Ping ICMP protokolünü kullanır: Echo Request gider, hedef ayaktaysa Echo Reply döner. Port kavramı yoktur (TCP/UDP değildir) ve yönlendirilebilir olduğu için farklı ağlara da çalışır."},
+
+{g:1, t:"Hiyerarşik Ağ Modeli", q:"Cisco'nun üç katmanlı hiyerarşik ağ modelinde 'Dağıtım Katmanı' (Distribution Layer) aşağıdakilerden hangisini temsil eder?",
+ o:["Son kullanıcı cihazlarının ağa doğrudan bağlandığı katman",
+    "Yüksek hızlı omurga anahtarlarının bulunduğu ve paketlerin hızla yönlendirildiği katman",
+    "VLAN arası yönlendirme, politika uygulama ve güvenlik fonksiyonlarının gerçekleştirildiği ara katman",
+    "İnternet servis sağlayıcısıyla doğrudan bağlantının kurulduğu katman",
+    "Kablosuz erişim noktalarının (AP) yönetildiği katman"], a:2,
+ e:"Üç katman: Access (uç cihaz bağlantısı) → Distribution (VLAN arası yönlendirme, ACL/politika, güvenlik) → Core (yüksek hızlı omurga). Dağıtım katmanı access ile core arasındaki ara katmandır."},
+
+{g:1, t:"DHCP Lease", q:"Sabah saat 08:00'de ağa bağlandınız ve okuldaki DHCP sunucusu size 8 saatlik kiralama süresi (lease time) ile bir IP adresi verdi. Ancak saat 10:00'da DHCP sunucusu donanımsal bir arıza yaşayarak tamamen kapandı ve ağdan koptu. Bu durumda bilgisayarınızın internet bağlantısına ne olur?",
+ o:["Saat 10:00'da sunucu kapandığı an bilgisayarın IP adresi düşer ve internet anında kesilir.",
+    "Saat 12:00'de (sürecin tam yarısında) cihaz yenileme isteği atıp sunucudan cevap alamayacağı için bağlantı o an kesilir.",
+    "Cihaz 169.254.x.x (APIPA) bloğundan otomatik bir IP üreterek internete çıkmaya kesintisiz devam eder.",
+    "Saat 16:00'a kadar hiçbir sorun yaşamadan interneti kullanmaya devam eder, saat 16:00'da kiralama süresi tamamen bittiği için bağlantı kesilir.",
+    "Yönlendirici (Router) otomatik olarak DHCP görevini devralır ve süreyi sınırsız olarak uzatır."], a:3,
+ e:"Lease alınan IP, kira süresi boyunca istemcide kalır; sunucunun kapanması mevcut kirayı iptal etmez. T1'de (sürenin yarısı) yenileme denenir, başarısız olsa da adres düşmez. Kira 16:00'da dolunca yenilenemez ve bağlantı kesilir."},
+
+{g:1, t:"DHCP Yapılandırma (Cisco CLI)", q:"Aşağıdaki DHCP yapılandırmasında istemcilerin IP alamamasının en olası nedeni hangisidir?\n\n[CFG]ip dhcp pool LAN1\n network 192.168.1.0 255.255.255.224\n default-router 192.168.1.1\n dns-server 8.8.8.8\ninterface g0/0\n ip address 192.168.2.1 255.255.255.224\n no shutdown[/CFG]",
+ o:["DHCP havuzu yanlış isimlendirilmiştir",
+    "DHCP sunucusunda DNS tanımlandığı için hata oluşur",
+    "Interface IP adresi ile DHCP pool ağı farklıdır",
+    "default-router tanımı hatalıdır",
+    "DHCP servisi sadece statik IP ile çalışır"], a:2,
+ e:"Havuz 192.168.1.0/27 ağı için tanımlı ama arayüz 192.168.2.1/27'de. Router, DHCP isteğinin geldiği arayüzün subnet'ine uyan havuzu seçer; eşleşme olmadığı için istemcilere adres dağıtılamaz."},
+
+{g:1, t:"DHCP Excluded Address", q:"Bir ağda aşağıdaki DHCP yapılandırması yapılmıştır:\n\n[CFG]ip dhcp excluded-address 192.168.1.1 192.168.1.50\nip dhcp pool LAN1\n network 192.168.1.0 255.255.255.0\n default-router 192.168.1.1[/CFG]\nAğda 60 istemci bulunmaktadır. Bu durumda aşağıdakilerden hangisi doğrudur?",
+ o:["Tüm istemciler IP alabilir çünkü /24 ağ yeterlidir",
+    "Sadece 50 istemci IP alabilir",
+    "En fazla 204 istemci IP alabilir",
+    "Hiçbir istemci IP alamaz çünkü gateway exclude edilmiştir",
+    "DHCP sadece ilk 50 IP'yi dağıtır"], a:2,
+ e:"/24 ağda 254 kullanılabilir adres var; .1–.50 arası 50 adres hariç tutulunca dağıtılabilir havuz 254−50 = 204 olur. 60 istemci rahatça IP alır ama soru havuzun üst sınırını soruyor."},
+
+/* ---------- GRUP 2 — Ağ Güvenliği & Routing ---------- */
+{g:2, t:"Firewall", q:"Firewall sistemleri genellikle nerede konumlandırılır ve temel işlevleri nedir?",
+ o:["Yalnızca istemci bilgisayarlarda; yazılım güncellemesi yapmak",
+    "Yalnızca veri merkezi raflarında; elektrik kesintisini önlemek",
+    "Sadece yazıcıların arkasında; dosya yedeklemek",
+    "Kurum ağının internet veya dış ağlarla kesiştiği sınır noktalarında; trafiği denetleyip filtrelemek",
+    "Sadece kablosuz erişim noktalarının içinde; SSID gizlemek"], a:3,
+ e:"Firewall, ağ sınırında (perimeter) konumlanır; paket filtreleme, stateful inspection ve uygulama katmanı denetimi ile zararlı/yetkisiz trafiği ağa girmeden engeller."},
+
+{g:2, t:"Katman 2 Güvenliği", q:"Dynamic ARP Inspection hangi saldırı türüne karşı katman 2'de koruma sağlar?",
+ o:["DDoS","ARP spoofing / ARP poisoning","XSS","Ransomware yedekleme atlaması","Fiziksel kablo kesilmesi"], a:1,
+ e:"DAI, switch'ten geçen ARP paketlerindeki IP–MAC eşleşmelerini DHCP Snooping tablosuyla doğrular; uyuşmayan paketleri düşürerek ARP zehirlemesini ve Man-in-the-Middle saldırılarını engeller."},
+
+{g:2, t:"802.1X / RADIUS", q:"Kurumsal kablosuz ağlarda 802.1X kimlik doğrulaması çoğunlukla hangi sunucu üzerinden yürütülür?",
+ o:["DHCP","DNS","RADIUS","LDAP (doğrudan, ara sunucu olmadan her zaman)","SMTP"], a:2,
+ e:"802.1X mimarisinde istemci → erişim noktası → RADIUS sunucusu zinciri çalışır. RADIUS kimlik bilgilerini (genelde Active Directory/sertifika arkasıyla) doğrular ve yetkili kullanıcıyı ağa alır."},
+
+{g:2, t:"IPSec", q:"IPSec çalışma modlarından hangi eşleştirme doğrudur?",
+ o:["Transport Mode: çoğunlukla payload şifrelenir, host-to-host için uygunken; Tunnel Mode: orijinal paket kapsüllenir, gateway'ler arası site-to-site için uygundur",
+    "Transport Mode: tam paket kapsüllenir; Tunnel Mode: yalnızca UDP başlığı korunur",
+    "İki modda da yalnızca MAC adresi şifrelenir",
+    "Tunnel Mode, yalnızca iki istemci arasında doğrudan bağlantı için kullanılır",
+    "Transport Mode, GRE olmadan çalışamaz; Tunnel Mode, L2TP olmadan çalışamaz"], a:0,
+ e:"Transport Mode'da yalnızca payload şifrelenir, IP başlığı kalır → host-to-host. Tunnel Mode'da orijinal paket tamamen kapsüllenip yeni IP başlığı eklenir → gateway'ler arası site-to-site VPN."},
+
+{g:2, t:"Routing Protokolleri", q:"EIGRP hakkında hangi ifade doğrudur?",
+ o:["Saf link-state protokoldür ve Dijkstra kullanır",
+    "Hibrit kabul edilir; DUAL algoritmasını kullanır ve çok hızlı yakınsamaya yardımcı olur",
+    "Yalnızca otonom sistemler arası internet yönlendirmesi için tasarlanmıştır",
+    "Metrik olarak yalnızca hop sayısını dikkate alır",
+    "Üretici bağımsız standarttır ve BGP ile aynı işlevi görür"], a:1,
+ e:"EIGRP, distance-vector ve link-state özelliklerini birleştiren hibrit protokoldür. DUAL algoritmasıyla alternatif yolları önceden hesaplar → çok hızlı yakınsama. Dijkstra kullanan link-state protokol OSPF'tir; AS'ler arası yönlendirme BGP'nin işidir."},
+
+/* ---------- GRUP 3 — Sunucu Donanımı ---------- */
+{g:3, t:"ECC RAM", q:"Sunucularda ECC RAM kullanılmasının temel amacı nedir?",
+ o:["Daha hızlı veri yazma sağlamak","Grafik performansını artırmak","Bellek hatalarını otomatik düzeltmek","Depolama kapasitesini artırmak"], a:2,
+ e:"ECC (Error-Correcting Code) RAM, bit hatalarını tespit edip otomatik düzelterek veri bozulmasını ve sistem çökmesini engeller. 7/24 çalışan sunucularda standarttır."},
+
+{g:3, t:"UEFI vs BIOS", q:"Aşağıdakilerden hangisi UEFI'nin BIOS'a göre avantajlarından biridir?",
+ o:["Sadece 16-bit modda çalışması","Maksimum 2.2 TB disk desteği","Daha hızlı açılış ve Secure Boot desteği","Fare desteğinin olmaması"], a:2,
+ e:"UEFI; hızlı açılış, Secure Boot, GPT ile 2.2 TB üzeri disk desteği, grafik arayüz ve fare desteği sunar. 16-bit mod ve 2.2 TB sınırı eski BIOS'un kısıtlarıdır."},
+
+{g:3, t:"Sunucu Belleği", q:"Bir veritabanı sunucusunda yüksek RAM kullanılmasının temel nedeni nedir?",
+ o:["CPU yükünü azaltmak","Disk kullanımını tamamen ortadan kaldırmak","Verileri RAM'de tutarak erişimi hızlandırmak","GPU kullanımını artırmak"], a:2,
+ e:"Disk erişimi RAM'e göre kat kat yavaştır. Veritabanları sık erişilen verileri ve indeksleri bellekte (buffer/cache) tutarak sorgu sürelerini ciddi şekilde kısaltır."},
+
+{g:3, t:"Linux Log Yönetimi", q:"Linux sistemlerde log dosyaları genellikle hangi dizinde tutulur?",
+ o:["/home","/boot","/var/log","/etc"], a:2,
+ e:"Sistem ve servis logları /var/log altındadır (örn. syslog, auth.log, kern.log). /etc yapılandırma, /boot önyükleme, /home kullanıcı dizinleridir."},
+
+{g:3, t:"Yetkilendirme", q:"Aşağıdakilerden hangisi yetkilendirme modellerinden biridir?",
+ o:["DHCP","RBAC","RAID","BIOS"], a:1,
+ e:"RBAC (Role-Based Access Control), kullanıcılara doğrudan değil rollere yetki atayan yetkilendirme modelidir. DHCP adres dağıtımı, RAID disk yedekliliği, BIOS donanım başlatma içindir."},
+
+/* ---------- GRUP 4 — Sunucu İşletim Sistemleri ---------- */
+{g:4, t:"Servis Portları", q:"FTP servisinin varsayılan port numarası hangisidir?",
+ o:["21","53","80","443","8080"], a:0,
+ e:"FTP kontrol kanalı 21'dir (veri kanalı 20). 53 → DNS, 80 → HTTP, 443 → HTTPS, 8080 → alternatif HTTP."},
+
+{g:4, t:"Windows Server", q:"Windows Server'da Server Manager aracının temel amacı nedir?",
+ o:["Dosya indirme işlemlerini yönetmek","Sunucu rollerini ve özelliklerini yönetmek","İnternet bağlantısını hızlandırmak","Antivirüs taraması yapmak","Grafik kartını yönetmek"], a:1,
+ e:"Server Manager; AD DS, DNS, DHCP, IIS gibi sunucu rollerinin ve özelliklerin (features) kurulduğu, izlendiği ve yönetildiği merkezi konsoldur."},
+
+{g:4, t:"Linux İzinleri", q:"chmod 554 dosya.sh\nYukarıdaki komuta göre owner'ın yetkileri nelerdir?",
+ o:["Tüm yetkileri vardır","Sadece okuma","Sadece yazma","Okuma ve çalıştırma","Okuma ve yazma"], a:3,
+ e:"İlk hane owner'dır: 5 = 4(r) + 1(x) → okuma + çalıştırma. (554 → owner: r-x, grup: r-x, diğerleri: r--)."},
+
+{g:4, t:"Linux", q:"Aşağıdakilerden hangisi Linux işletim sisteminin avantajlarından biridir?",
+ o:["Yüksek lisans maliyeti","Daha fazla sistem kaynağı tüketmesi","Kapalı kaynak kodlu olması","Esnek ve özelleştirilebilir olması","Sadece belirli donanımlarda çalışması"], a:3,
+ e:"Linux açık kaynaklıdır, lisans maliyeti yoktur, az kaynak tüketir ve çekirdekten kabuğa kadar özelleştirilebilir — sunucularda yaygınlığının ana nedeni budur."},
+
+{g:4, t:"Linux Dağıtımları", q:"Aşağıdaki seçeneklerden hangisi Linux dağıtımlarından biri değildir?",
+ o:["Ubuntu","Debian","Red Hat","Windows Server","AlmaLinux"], a:3,
+ e:"Windows Server, Microsoft'un kapalı kaynak sunucu işletim sistemidir. Ubuntu, Debian, Red Hat (RHEL) ve AlmaLinux birer Linux dağıtımıdır."},
+
+{g:4, t:"Dosya Sistemleri", q:"Linux işletim sistemlerinin dosya sistemi mimarisine yaklaşımı ile ilgili aşağıdaki ifadelerden hangisi en doğrudur?",
+ o:["Tüm sunucularda yalnızca NTFS mimarisi desteklenir ve zorunlu tutulur.",
+    "Dosya sistemi, donanım ile kullanıcı arayüzünü (GUI) bağlayan tek yazılımdır.",
+    "Tek tip bir yapı dayatmak yerine, kullanım amacına (hız, güvenlik, esneklik) göre optimize edilmiş farklı modüler mimarileri destekler.",
+    "Dosya sistemleri sadece terminal üzerinden komut çalıştırılmasını ve donanımın kapatılmasını sağlar.",
+    "XFS, kararlılığın performanstan daha önemli olduğu basit dosya paylaşımları için geliştirilmiştir."], a:2,
+ e:"Linux; ext4 (genel amaçlı/kararlı), XFS (büyük dosya/yüksek performans), Btrfs (snapshot/CoW) gibi amaca göre seçilebilen modüler dosya sistemlerini destekler. NTFS Windows dosya sistemidir."},
+
+{g:4, t:"CLI vs GUI", q:"Linux sunucularda Grafiksel Kullanıcı Arayüzü'nün (GUI) genellikle devre dışı bırakılıp yönetimin metin tabanlı Komut Satırı Arayüzü (CLI) üzerinden yapılmasının temel mühendislik nedeni aşağıdakilerden hangisidir?",
+ o:["GUI ortamının terminalden daha karmaşık ve öğrenilmesi zor olması.",
+    "Gereksiz sistem kaynağı (RAM, CPU) tüketimini engellemek.",
+    "Yalnızca Windows işletim sistemlerinin GUI donanımını desteklemesi.",
+    "Dosya sistemlerinin GUI ortamı ile uyumsuz çalışması.",
+    "Bash kabuğunun grafik arayüz ortamında çalışamaması."], a:1,
+ e:"GUI sürekli RAM/CPU tüketir; sunucuda bu kaynak asıl servislere (web, veritabanı...) ayrılmalıdır. Bu yüzden sunucular headless kurulur, yönetim SSH + CLI ile yapılır. Ek kazanç: daha az bileşen = daha küçük saldırı yüzeyi."},
+
+{g:4, t:"Temel Komutlar", q:"Linux komut satırı hiyerarşisinde gezinirken, kullanıcının o an bulunduğu dizini (mevcut konumu) tam yol olarak ekrana yazdıran komut aşağıdakilerden hangisidir?",
+ o:["cd","ls","pwd","mkdir","grep"], a:2,
+ e:"pwd = print working directory. cd dizin değiştirir, ls listeler, mkdir dizin oluşturur, grep metin arar."},
+
+/* ---------- GRUP 5 — Depolama & Yedekleme ---------- */
+{g:5, t:"3-2-1 Stratejisi", q:"3-2-1 yedekleme stratejisinde “1” neyi ifade eder?",
+ o:["1 adet tam yedekleme yapılması","Yedeklerin en az 1 farklı ortamda tutulması","En az 1 kopyanın offsite (uzak konumda) saklanması","Günde 1 kez yedekleme yapılması","1 adet şifreli kopya tutulması"], a:2,
+ e:"3-2-1: 3 kopya veri, 2 farklı ortam (medya), 1 kopya uzak konumda (offsite). Amaç tek lokasyon felaketinde (yangın, sel, fidye yazılımı) veriyi kurtarabilmektir."},
+
+{g:5, t:"RPO / RTO", q:"RPO (Recovery Point Objective) aşağıdakilerden hangisini ifade eder?",
+ o:["Sistemin yeniden çalışmaya başlaması için gereken maksimum süre",
+    "Yedeklerin saklanması gereken minimum süre",
+    "Felaket sonrası tolere edilebilecek maksimum veri kaybı süresi",
+    "Yedekleme işleminin tamamlanma süresi",
+    "Sistemin günlük çalışma süresi"], a:2,
+ e:"RPO = kabul edilebilir maksimum veri kaybı (son yedekle felaket anı arasındaki süre). RTO = sistemin tekrar ayağa kalkması için kabul edilebilir maksimum süre. İkisini karıştırma!"},
+
+{g:5, t:"RPO / RTO", q:"Kritik sistemlerde önerilen RPO ve RTO hedefleri sırasıyla aşağıdakilerden hangisidir?",
+ o:["RPO < 24 saat, RTO < 48 saat","RPO < 1 saat, RTO < 8 saat","RPO < 15 dakika, RTO < 1 saat","RPO < 6 saat, RTO < 12 saat","RPO < 30 dakika, RTO < 4 saat"], a:2,
+ e:"Kritik (ör. finansal) sistemlerde hedef: en fazla 15 dakikalık veri kaybı, en fazla 1 saatlik kesinti. Bu seviye sürekli replikasyon / sık snapshot gerektirir."},
+
+{g:5, t:"Immutable Backup", q:"Immutable (değiştirilemez) yedeklemenin temel amacı nedir?",
+ o:["Yedekleme hızını artırmak","Depolama maliyetini düşürmek","Yedeklerin farklı formatlarda tutulmasını sağlamak","Fidye yazılımı saldırılarına karşı yedeklerin korunması","Yedekleme takvimini otomatik oluşturmak"], a:3,
+ e:"Immutable yedek, belirlenen süre boyunca silinemez ve değiştirilemez (WORM). Ransomware sunucuyu şifrelese bile yedekleri bozamaz — son savunma hattıdır."},
+
+{g:5, t:"Yedekleme SLA", q:"Veri merkezi yedekleme politikasında SLA için kabul edilen minimum yedekleme başarı oranı nedir?",
+ o:["%85","%90","%95","%99,5","%100"], a:3,
+ e:"Kurumsal SLA'larda yedekleme işlerinin en az %99,5 başarıyla tamamlanması beklenir; başarısız işler aynı gün tekrar edilir ve raporlanır."},
+
+{g:5, t:"Block Storage", q:"Block Storage'ın en uygun olduğu kullanım alanı aşağıdakilerden hangisidir?",
+ o:["Uzun süreli arşiv log saklama","Video dosyası arşivi","Transaction yoğun ilişkisel veritabanı","CDN statik içerik saklama","Büyük ölçekli yedek havuzu"], a:2,
+ e:"Block storage düşük gecikme ve yüksek IOPS sunar → veritabanları ve VM diskleri için ideal. Arşiv, video ve statik içerik gibi büyük/seyrek erişimli veriler object storage'a uygundur."},
+
+{g:5, t:"Object Storage", q:"Object Storage'da veriye erişim çoğunlukla hangi yöntemle yapılır?",
+ o:["SATA komut seti","RESTful API (S3/Swift)","BIOS çağrıları","SMBv1 kernel modülü","PCIe DMA üzerinden doğrudan blok yazımı"], a:1,
+ e:"Object storage'a HTTP tabanlı RESTful API ile erişilir; fiili standart Amazon S3 API'sidir (alternatif: OpenStack Swift). Dosya hiyerarşisi yerine düz obje + metadata modeli vardır."},
+
+{g:5, t:"Ceph", q:"Ceph mimarisinde veri yerleşimini belirleyen ana mekanizma hangisidir?",
+ o:["LVM metadata tablosu","RAID denetleyici firmware'i","CRUSH algoritması","DNS round-robin","NTP senkronizasyonu"], a:2,
+ e:"CRUSH (Controlled Replication Under Scalable Hashing), merkezi bir tablo olmadan hangi verinin hangi OSD'ye yazılacağını hesaplar → darboğazsız, ölçeklenebilir dağıtım."},
+
+{g:5, t:"Ceph RGW", q:"Aşağıdakilerden hangisi Ceph RGW'nin temel fonksiyonudur?",
+ o:["POSIX uyumlu dosya sistemi sağlamak","Block device olarak VM disk sunmak","S3/Swift uyumlu object erişimi sağlamak","CPU scheduling yapmak","LVM snapshot yönetmek"], a:2,
+ e:"RGW (RADOS Gateway) Ceph'in object storage kapısıdır: S3 ve Swift uyumlu API sunar. POSIX dosya sistemi CephFS'in, block device RBD'nin işidir."},
+
+{g:5, t:"Erasure Coding", q:"Erasure Coding'in replikasyona göre temel avantajı nedir?",
+ o:["Daha düşük kapasite tüketimiyle benzer dayanıklılık sunması",
+    "Her zaman daha düşük gecikme sunması",
+    "Metadata ihtiyacını tamamen kaldırması",
+    "Ağ trafiğini sıfırlaması",
+    "Snapshot gereksinimini ortadan kaldırması"], a:0,
+ e:"3x replikasyon %200 ek alan harcar; erasure coding (örn. 4+2) aynı dayanıklılığı ~%50 ek alanla sağlar. Bedeli: hesaplama yükü ve daha yüksek gecikme — soğuk veri için idealdir."},
+
+{g:5, t:"Ceph Kurulumu", q:"Aşağıdakilerden hangisi Ceph kümesinde ilk kurulum için en doğru başlangıç yaklaşımıdır?",
+ o:["Tek MON ile üretime çıkmak","En az 3 MON ve uygun replikasyon ile başlamak","Sadece RGW kurup OSD olmadan çalışmak","Önce sadece MDS kurmak","CRUSH haritası olmadan veri yazmak"], a:1,
+ e:"MON'lar quorum ile çalışır; tek MON = tek hata noktası. Üretim için en az 3 MON + uygun replikasyon (genelde 3x) şarttır. OSD'siz veri saklanamaz."},
+
+{g:5, t:"LVM", q:"LVM'in temel amacı aşağıdakilerden hangisidir?",
+ o:["Diskleri silmek","Diskleri esnek yönetmek","RAM kapasitesini artırmak","İşlemci hızını artırmak","Ağ bağlantısını güçlendirmek"], a:1,
+ e:"LVM (Logical Volume Manager), fiziksel diskleri soyutlayarak bölümleri çevrimiçi büyütme/küçültme, disk ekleme ve snapshot alma gibi esnek yönetim imkânları sunar."},
+
+{g:5, t:"LVM Bileşenleri", q:"Aşağıdakilerden hangisi LVM'in bileşenlerinden biri değildir?",
+ o:["Physical Volume (PV)","Volume Group (VG)","Logical Volume (LV)","File System Table (FST)","Disk Partition"], a:3,
+ e:"LVM zinciri: Disk/Partition → PV → VG → LV → dosya sistemi. “File System Table (FST)” diye bir LVM bileşeni yoktur (fstab dosyasıyla karıştırma)."},
+
+{g:5, t:"Disk Araçları", q:"fdisk aracı hangi disk yapısını destekler?",
+ o:["GPT","FAT32","MBR","NTFS","EXT4"], a:2,
+ e:"Klasik fdisk MBR bölümleme tablosuyla çalışır. GPT için parted / gdisk kullanılır. FAT32/NTFS/EXT4 bölümleme tablosu değil dosya sistemleridir."},
+
+{g:5, t:"Disk Araçları", q:"parted aracı aşağıdakilerden hangisini destekler?",
+ o:["Sadece MBR","GPT","Sadece FAT","RAM yönetimi","CPU yönetimi"], a:1,
+ e:"parted hem MBR hem GPT destekler; 2 TB üzeri diskler ve modern sistemler için GPT bölümlemede standart araçtır."},
+
+{g:5, t:"LVM", q:"LVM'de birden fazla diskin birleşerek oluşturduğu yapı nedir?",
+ o:["Logical Volume","Volume Group","Physical Volume","File System","Partition"], a:1,
+ e:"Birden çok PV (fiziksel disk) birleşip Volume Group (VG) havuzunu oluşturur; LV'ler bu havuzdan istenen boyutta kesilir."},
+
+{g:5, t:"LVM", q:"Aşağıdakilerden hangisi LVM'in avantajlarından biridir?",
+ o:["Disklerin sabit olması","Veri kaybı riskinin artması","Disklerin dinamik olarak genişletilebilmesi","Sadece tek disk kullanılması","Performansın düşmesi"], a:2,
+ e:"LVM'in ana avantajı esnekliktir: sistem çalışırken VG'ye disk eklenip LV'ler dinamik olarak genişletilebilir."},
+
+{g:5, t:"Snapshot vs Backup", q:"Snapshot ve Backup arasındaki temel fark aşağıdakilerden hangisidir?",
+ o:["Snapshot yalnızca fiziksel sunucularda çalışır, backup ise sanal makinelerde",
+    "Snapshot aynı storage üzerinde tutulur, backup genellikle farklı bir ortamda saklanır",
+    "Backup daha hızlıdır, snapshot daha yavaştır",
+    "Snapshot yalnızca veritabanları için kullanılır",
+    "Backup sadece manuel olarak alınabilir"], a:1,
+ e:"Snapshot, aynı depolama üzerindeki anlık durum referansıdır — storage ölürse snapshot da ölür. Backup bağımsız bir kopyadır ve farklı ortamda saklanır. Bu yüzden snapshot tek başına yedek SAYILMAZ."},
+
+{g:5, t:"Incremental Backup", q:"Incremental backup için aşağıdakilerden hangisi doğrudur?",
+ o:["Her backup tüm veriyi içerir",
+    "Sadece son full backup'tan sonraki değişiklikleri içerir",
+    "Sadece son backup'tan sonraki değişiklikleri içerir",
+    "Restore işlemi sadece tek bir dosya ile yapılır",
+    "Zincir yapısı olmadığı için daha güvenlidir"], a:2,
+ e:"Incremental: SON YEDEKten (tipi fark etmez) sonraki değişiklikler. Differential: son FULL'dan sonraki değişiklikler. Incremental geri dönüşte full + tüm zincir gerekir; zincirde kopan halka restore'u bozar."},
+
+{g:5, t:"Copy-on-Write", q:"Copy-on-Write (CoW) mekanizmasının temel amacı nedir?",
+ o:["Veriyi her snapshot'ta tamamen kopyalamak",
+    "Disk alanını artırmak",
+    "Snapshot alırken veri kopyalamadan referans kullanmak ve değişiklikleri ayrı tutmak",
+    "Backup süresini uzatmak",
+    "Veriyi şifrelemek"], a:2,
+ e:"CoW'da snapshot anında hiçbir veri kopyalanmaz; mevcut bloklara referans verilir. Bir blok değişeceği zaman önce eski hali ayrı yere yazılır. Bu yüzden snapshot saniyeler içinde alınır."},
+
+{g:5, t:"Ransomware Koruması", q:"Aşağıdakilerden hangisi ransomware saldırılarına karşı en etkili koruma yöntemlerinden biridir?",
+ o:["Aynı disk üzerinde snapshot almak","Sadece incremental backup kullanmak","Online backup sistemleri kullanmak","Offline (air-gapped) backup kullanmak","Snapshot sayısını artırmak"], a:3,
+ e:"Air-gapped yedek ağdan fiziksel/mantıksal olarak kopuktur; saldırgan üretim ortamını ele geçirse bile bu kopyaya ulaşamaz. Online sistemler ve aynı disk üzerindeki snapshot'lar saldırıda şifrelenebilir."},
+
+{g:5, t:"Snapshot Tutarlılığı", q:"Application-consistent snapshot ile ilgili aşağıdakilerden hangisi doğrudur?",
+ o:["I/O tamponları boşaltılmadan alınır",
+    "Sadece dosya sistemi seviyesinde tutarlıdır",
+    "Uygulama ve veritabanı seviyesinde tutarlılık sağlar",
+    "Snapshot alınırken sistem tamamen kapanır",
+    "Sadece Linux sistemlerde çalışır"], a:2,
+ e:"Application-consistent snapshot'ta uygulama (ör. veritabanı) önce tamponlarını diske boşaltır (flush/quiesce), sonra snapshot alınır → açılışta crash-recovery gerekmez. Crash-consistent ise elektrik kesilmiş gibidir."},
+
+/* ---------- GRUP 6 — Sanallaştırma & Bulut ---------- */
+{g:6, t:"KVM", q:"Doğrudan donanım üzerinde çalışan (Tip 1) hipervizör mimarilerinde KVM'nin sunduğu tam sanallaştırma (Full Virtualization) ve sanal makine kaynak yönetimi ile ilgili aşağıdakilerden hangisi yanlıştır?",
+ o:["KVM, Linux çekirdeğini bir hipervizöre dönüştürerek donanım destekli sanallaştırma sağlar.",
+    "Her KVM sanal makinesi, host sisteminden tamamen bağımsız kendi özel çekirdeğini (kernel) çalıştırır.",
+    "VM kaynak yönetimi sırasında sanal makinelere atanan toplam sanal bellek, fiziksel RAM miktarını kesinlikle geçemez; esnek paylaşıma kapalıdır.",
+    "Yüksek seviyede izolasyon sunduğu için farklı işletim sistemleri (Windows, Linux, BSD) aynı host üzerinde eşzamanlı çalıştırılabilir.",
+    "KVM mimarisinde işlemci ve bellek tahsisi, alt katmandaki hipervizör tarafından dinamik olarak kontrol edilir."], a:2,
+ e:"Yanlış olan C: KVM gelişmiş bellek/CPU overcommitment destekler — sanal toplam, fiziksel RAM'i geçebilir (ballooning, KSM gibi tekniklerle). Diğer ifadeler doğrudur."},
+
+{g:6, t:"Proxmox HA", q:"Proxmox sanallaştırma ortamında VPS kurulumları ve kümeleme (Cluster) mimarisi göz önüne alındığında, High Availability (HA - Yüksek Erişilebilirlik) özelliğinin temel operasyonel amacı aşağıdakilerden hangisidir?",
+ o:["Kümedeki bir fiziksel sunucu (node) arızalandığında, üzerindeki sanal makinelerin otomatik olarak diğer sağlıklı sunucularda yeniden başlatılmasını sağlamak.",
+    "Sanal makinelerin internet erişimini keserek dış kaynaklı siber saldırıları engellemek.",
+    "Kümedeki sunucuların yedekleme disklerini birleştirerek tek bir büyük arşiv havuzu oluşturmak.",
+    "Proxmox web arayüzünün dil ve tema seçeneklerini kullanıcıya göre otomatik olarak yapılandırmak.",
+    "Geleneksel KVM sanal makinelerini, performans artışı için otomatik olarak LXC konteynerlerine dönüştürmek."], a:0,
+ e:"HA'nın amacı iş sürekliliği: node çöktüğünde üzerindeki VM'ler kümedeki sağlıklı node'larda otomatik yeniden başlatılır. Bunun için paylaşımlı depolama ve quorum gerekir."},
+
+{g:6, t:"Sanallaştırma Karşılaştırması", q:"Modern sanallaştırma ve konteyner teknolojileri (KVM, LXC, Docker) ile popüler hipervizörlerin karşılaştırmasına ilişkin aşağıdaki ifadelerden hangisi doğrudur?",
+ o:["VMware vSphere, tamamen açık kaynak kodlu bir platform olup hiçbir lisans maliyeti gerektirmez.",
+    "LXC, donanımı sanallaştıran ve içerisinde Windows işletim sistemi kurulmasına izin veren bir tam sanallaştırma çözümüdür.",
+    "Docker sistem odaklı bir “Sistem Konteyneri” iken, LXC sadece spesifik bir uygulamayı çalıştırmak için tasarlanmış “Uygulama Konteyneri”dir.",
+    "Microsoft Hyper-V, sadece ve özel olarak Linux tabanlı sanal makineleri çalıştırmak üzere tasarlanmış kapalı kaynak bir çözümdür.",
+    "Proxmox VE; KVM (tam sanallaştırma) ve LXC (işletim sistemi seviyesinde sanallaştırma) teknolojilerini tek bir platformda ücretsiz olarak sunar."], a:4,
+ e:"Proxmox VE'nin ana avantajı KVM + LXC'yi tek açık kaynak platformda birleştirmesidir. Rolleri ters verme tuzağına dikkat: LXC sistem konteyneri, Docker uygulama konteyneridir; LXC donanım sanallaştırmaz, Windows kuramazsın."},
+
+{g:6, t:"Kubernetes", q:"Mikroservis mimarisine sahip uygulamaların modern bulut modellerinde dağıtımı düşünüldüğünde; binlerce konteynerin orkestrasyonunu (otomatik dağıtım, ölçeklendirme, yük dengeleme) sağlayan endüstri standardı araç ve bunun bulut mimarisindeki yeri hangi seçenekte doğru eşleştirilmiştir?",
+ o:["Docker Swarm / SaaS (Yazılım Hizmeti)",
+    "Kubernetes / PaaS (Platform Hizmeti) veya CaaS (Konteyner Hizmeti) ortamlarının temel orkestratörü",
+    "OpenStack / DaaS (Masaüstü Hizmeti)",
+    "VMware ESXi / IaaS (Altyapı Hizmeti)",
+    "LXC / FaaS (Fonksiyon Hizmeti)"], a:1,
+ e:"Konteyner orkestrasyonunda endüstri standardı Kubernetes'tir; PaaS/CaaS ortamlarının temelinde çalışır. Otomatik dağıtım, ölçekleme, self-healing ve yük dengeleme sağlar."},
+
+{g:6, t:"Edge Computing", q:"Merkezi genel bulutlara (AWS, GCP, Azure) ya da OpenStack tabanlı yerel bulutlara veriyi göndermek yerine; ağ gecikmesini (latency) en aza indirmek için verinin üretildiği kaynağa en yakın noktada (örneğin IoT sensörleri veya baz istasyonlarında) işlenmesini hedefleyen mimari konsept aşağıdakilerden hangisidir?",
+ o:["Quantum Computing","Grid Computing","Serverless Architecture","Edge Computing (Uç Bilişim)","High Performance Computing (HPC)"], a:3,
+ e:"Edge computing, işlemeyi merkez buluta değil verinin üretildiği uca taşır → düşük gecikme, az bant genişliği. IoT, otonom araç ve 5G senaryolarının temelidir."},
+
+{g:6, t:"Overcommitment", q:"Sunucu kaynak tahsisi süreçlerinde operasyonel verimliliği artırmak için uygulanan “Overcommitment” (Aşırı Tahsis) yönetiminin tanımı ve barındırdığı temel risk aşağıdakilerden hangisinde en doğru şekilde açıklanmıştır?",
+ o:["Sanal makinenin kullanmadığı disk alanının hipervizör tarafından habersizce silinmesi işlemidir; yüksek veri kaybı riski taşır.",
+    "Fiziksel sunucuda bulunan toplam RAM ve CPU kapasitesinden daha fazlasının sanal makinelere kağıt üzerinde atanmasıdır; tüm sanal makineler aynı anda yoğun kaynağa ihtiyaç duyarsa sistem darboğaza (bottleneck) girer.",
+    "Konteynerlerin çekirdek izolasyonunu aşarak birbirlerinin bellek alanlarına müdahale etmesidir; kritik bir güvenlik zafiyeti yaratır.",
+    "Bulut ortamındaki ağ bant genişliğinin sanal makineler arasında her zaman eşit bölünmesi kuralıdır; ağ gecikmelerine neden olur.",
+    "Fiziksel donanımın ısınmasını engellemek için işlemci saat hızlarının hipervizör tarafından yarı yarıya düşürülmesidir; performans kaybı riski taşır."], a:1,
+ e:"Overcommitment: VM'ler nadiren aynı anda tam kapasite kullandığı için fizikselden fazla kaynak atanır → verimlilik artar. Risk: eşzamanlı yoğun talep anında darboğaz ve performans çöküşü."},
+
+/* ---------- GRUP 7 — DNS ---------- */
+{g:7, t:"CDN", q:"Aşağıdakilerden hangisi CDN (Content Delivery Network) kullanımının temel amaçlarından biridir?",
+ o:["Veritabanı tablolarını birleştirmek","Kullanıcıya içeriği daha yakın sunuculardan ulaştırarak gecikmeyi azaltmak","İşletim sistemini güncellemek","Şifreleme algoritması oluşturmak","Donanım sürücülerini yönetmek"], a:1,
+ e:"CDN, içeriği dünyaya yayılmış edge sunucularda önbellekler; kullanıcı en yakın noktadan alır → düşük gecikme + origin sunucunun yükü azalır."},
+
+{g:7, t:"DNS Caching", q:"DNS caching'in temel faydası aşağıdakilerden hangisidir?",
+ o:["Her sorguda DNS çözümlemesini baştan yapmak","Alan adlarını tamamen kaldırmak","Daha önce çözümlenen kayıtları saklayarak erişimi hızlandırmak","Yalnızca e-posta sunucularını çalıştırmak","İnternet bağlantısını fiziksel olarak güçlendirmek"], a:2,
+ e:"Çözümlenen kayıtlar TTL süresi boyunca önbellekte tutulur; aynı alan adı için tekrar tüm hiyerarşiyi dolaşmak gerekmez → hız + daha az DNS trafiği."},
+
+{g:7, t:"BIND9 Güvenliği", q:"BIND9 DNS sunucu yapılandırmasında, sunucunun rastgele internet sorgularına yanıt vererek \"DNS Amplification DDoS\" saldırılarında bir aracı (relay) olarak kullanılmasını engellemek için aşağıdaki adımlardan hangisi uygulanmalıdır?",
+ o:["Zone dosyalarındaki TTL değerlerini maksimum seviyeye çıkarmak",
+    "named.conf.options dosyasında dış IP bloklarına karşı recursion özelliğini devre dışı bırakmak",
+    "Sunucuyu UDP port 53 yerine varsayılan olarak TCP port 853 (DoT) moduna zorlamak",
+    "Her zone için en az 3 adet ikincil (secondary) DNS sunucusu tanımlamak",
+    "CNAME kayıtlarını doğrudan root sunuculara yönlendirmek"], a:1,
+ e:"Açık recursive sunucu, sahte kaynaklı küçük sorgulara büyük yanıtlar üreterek amplification saldırısında kullanılır. Çözüm: recursion'ı yalnızca güvenilir iç ağlara açmak (allow-recursion), dışarıya kapatmak."},
+
+{g:7, t:"PowerDNS", q:"Geleneksel BIND9 mimarisinden farklı olarak, zone kayıtlarını düz metin dosyaları yerine MySQL veya PostgreSQL gibi ilişkisel veritabanlarında saklayan, yerleşik REST API desteği sayesinde dinamik altyapılar ve servis sağlayıcıları tarafından tercih edilen modern DNS yazılımı aşağıdakilerden hangisidir?",
+ o:["Unbound","dnsmasq","PowerDNS","CoreDNS","Microsoft DNS Server"], a:2,
+ e:"PowerDNS zone verisini SQL backend'de tutar ve REST API sunar → hosting/servis sağlayıcılarında dinamik kayıt yönetimi kolaylaşır. Unbound recursive resolver, dnsmasq küçük ağ aracı, CoreDNS Kubernetes odaklıdır."},
+
+{g:7, t:"DNS vs Load Balancer", q:"DNS yönlendirme ile load balancer arasındaki temel fark aşağıdakilerden hangisidir?",
+ o:["DNS yönlendirme sadece güvenlik sağlar, load balancer sadece şifreleme yapar",
+    "DNS yönlendirme kullanıcıyı doğru giriş noktasına yönlendirir, load balancer gelen trafiği backend sunuculara dağıtır",
+    "DNS yönlendirme sadece tek IP döndürür, load balancer ise alan adını IP'ye çevirir",
+    "DNS yönlendirme yalnızca yerel ağda çalışır, load balancer yalnızca internette çalışır",
+    "DNS yönlendirme sunucu sağlığını kontrol eder, load balancer alan adı kaydı oluşturur"], a:1,
+ e:"DNS, istemciyi doğru giriş noktasına (IP'ye) yönlendirir; load balancer o noktaya gelen trafiği sağlık kontrolü yaparak backend havuzuna dağıtır. Birbirini tamamlayan iki katmandır."},
+
+{g:7, t:"DNSSEC", q:"DNSSEC yapısında RRSIG kaydı ne için kullanılır?",
+ o:["Alan adının IP adresini saklamak için","DNS kayıtlarına ait dijital imzaları tutmak için","Load balancer'ın sağlık kontrol sonuçlarını göstermek için","DNS sunucusunun port bilgisini belirtmek için","Kullanıcının coğrafi konumunu belirlemek için"], a:1,
+ e:"DNSSEC kayıtların bütünlüğünü dijital imzayla doğrular. RRSIG = kayıt setinin imzası; DNSKEY = doğrulamada kullanılan açık anahtar; DS = üst zone'daki özet."},
+
+{g:7, t:"DNS Temelleri", q:"DNS'in temel amacı aşağıdakilerden hangisidir?",
+ o:["Ağdaki cihazlara MAC adresi vermek","Alan adlarını IP adreslerine çevirmek","İnternet hızını artırmak","Paketleri şifrelemek","Ağ kablolarını yönetmek"], a:1,
+ e:"DNS, insan dostu alan adlarını (örn. marmara.edu.tr) makinelerin kullandığı IP adreslerine çevirir — internetin telefon rehberi."},
+
+{g:7, t:"DNS Protokol/Port", q:"Standart DNS sorguları varsayılan olarak hangi protokol ve port üzerinden çalışır?",
+ o:["TCP / 80","UDP / 443","UDP / 53","TCP / 25","ICMP / 21"], a:2,
+ e:"Standart sorgular UDP/53 kullanır (hızlı, bağlantısız). Büyük yanıtlar ve zone transfer (AXFR) TCP/53'e döner. DoT 853, DoH 443 kullanır."},
+
+{g:7, t:"Recursive Sorgu", q:"Recursive DNS sorgusunda hangi bileşen tüm çözümleme işlemini kullanıcı adına gerçekleştirir?",
+ o:["Root Server","TLD Server","Resolver","MX Server","Switch"], a:2,
+ e:"Resolver (recursive çözücü), istemci adına root → TLD → authoritative zincirini dolaşıp nihai cevabı bulur ve önbellekler. Root/TLD sunucular yalnızca yönlendirme (referral) verir."},
+
+{g:7, t:"DNS Kayıt Türleri", q:"Aşağıdaki DNS kayıt türlerinden hangisi e-posta sunucularını belirtmek için kullanılır?",
+ o:["PTR","MX","SOA","AAAA","NS"], a:1,
+ e:"MX (Mail Exchanger) alan adının posta sunucularını ve önceliklerini tanımlar. PTR ters çözümleme, AAAA IPv6 adresi, NS yetkili sunucu, SOA zone başlangıç kaydıdır."},
+
+{g:7, t:"Zone Dosyası", q:"Bir DNS zone dosyasında zorunlu olarak bulunması gereken kayıt türü aşağıdakilerden hangisidir?",
+ o:["TXT","MX","SOA","CNAME","PTR"], a:2,
+ e:"Her zone tam olarak bir SOA (Start of Authority) kaydıyla başlamak zorundadır: birincil sunucu, yönetici e-postası, seri numarası, refresh/retry/expire süreleri."},
+
+{g:7, t:"DNS Hiyerarşisi", q:"Aşağıdakilerden hangisi DNS hiyerarşisinin en üst seviyesinde yer alır?",
+ o:["Resolver","TLD Server","Authoritative Server","Root Server","Proxy Server"], a:3,
+ e:"Hiyerarşi: Root (.) → TLD (.com, .tr) → Authoritative (alan adının kayıtları). Root sunucular en tepededir; dünyada 13 root sunucu kümesi (anycast) vardır."},
+
+{g:7, t:"CNAME", q:"Aşağıdakilerden hangisi bir alan adını başka bir alan adına yönlendiren DNS kayıt türüdür?",
+ o:["MX","PTR","CNAME","TXT","SOA"], a:2,
+ e:"CNAME (Canonical Name), bir adı başka bir ada takma ad (alias) olarak bağlar: www.site.com → site.com. IP'ye değil, ada işaret eder."},
+
+{g:7, t:"External DNS", q:"Kurumsal ağ mimarilerinde Dış DNS (External DNS) yapılandırması ve çalışma prensipleri ile ilgili aşağıdaki ifadelerden hangisi yanlıştır?",
+ o:["Güvenliği sağlamak amacıyla genellikle iç ağdan fiziksel olarak izole edilmiş DMZ bölgesinde veya bulut tabanlı DNS servislerinde barındırılır.",
+    "İç DNS'in aksine DDNS (Dinamik DNS) genellikle kapalıdır; A/AAAA ve MX gibi kayıtlar sistem yöneticileri tarafından statik olarak girilir.",
+    "Dışarıdan gelen rastgele sorguları reddederek sadece kendi üzerinde yetkili olduğu bölgeler (Zone) için cevap üreten \"Authoritative Only\" modunda çalışır.",
+    "İnternetten gelen her türlü adres çözümleme isteğine (örneğin \"google.com neresi?\") cevap verebilmesi için \"Recursive\" (Özyinelemeli) modda çalıştırılır.",
+    "\"Recursion\" özelliğinin kapalı tutulması, kurumsal ağı \"DNS Amplification\" saldırılarına karşı korumak için alınan en kritik önlemlerden biridir."], a:3,
+ e:"Yanlış olan D: dış DNS asla recursive çalıştırılmaz — yalnızca kendi zone'ları için cevap verir (authoritative only). Açık recursion, sunucuyu amplification saldırılarının aracı yapar."},
+
+/* ---------- GRUP 8 — Web Sunucu Mimarileri ---------- */
+{g:8, t:"Web Güvenliği", q:"Web sunucusu güvenliğinin temel amaçları düşünüldüğünde, aşağıdakilerden hangisi DDoS saldırılarının en doğrudan hedef aldığı güvenlik ilkesidir?",
+ o:["Gizlilik","Bütünlük","Erişilebilirlik","Kimlik doğrulama","Şifreleme"], a:2,
+ e:"DDoS, sistemi istek seliyle boğarak hizmet veremez hale getirir → CIA üçlüsünden Erişilebilirlik (Availability) hedeflenir. Veri çalınmaz/bozulmaz, erişim engellenir."},
+
+{g:8, t:"SQL Injection", q:"SQL Injection saldırılarının önlenmesinde en etkili yöntemlerden biri aşağıdakilerden hangisidir?",
+ o:["Gereksiz portların kapatılması","Parametreli sorguların kullanılması","CDN kullanılması","Sunucu saatinin güncellenmesi","Statik dosyaların sıkıştırılması"], a:1,
+ e:"Parametreli (prepared) sorgularda kullanıcı girdisi SQL koduna karışmaz, her zaman veri olarak işlenir → enjeksiyon imkânsızlaşır. Ek katman: input validation + WAF."},
+
+{g:8, t:"HAProxy", q:"Bir HAProxy yapılandırmasında aşağıdaki algoritmalardan hangisi istemcinin IP adresine göre aynı sunucuya yönlendirme yapılmasını sağlar?",
+ o:["Round Robin","Least Connections","IP Hash","Least Response Time","Random Selection"], a:2,
+ e:"IP Hash, istemci IP'sinden hash üretip hep aynı backend'e yönlendirir → oturum sürekliliği (sticky session) sağlar."},
+
+{g:8, t:"Load Balancing", q:"HAProxy sistemlerinde kullanılan \"Least Connections\" algoritmasının temel çalışma mantığı aşağıdakilerden hangisidir?",
+ o:["Tüm trafiği tek bir sunucuya yönlendirmek",
+    "En hızlı internet bağlantısına sahip kullanıcıyı seçmek",
+    "En az aktif bağlantıya sahip sunucuya yönlendirme yapmak",
+    "İstekleri rastgele sunuculara göndermek",
+    "Kullanıcı IP adreslerini engellemek"], a:2,
+ e:"Least Connections = yeni isteği, o an en az aktif bağlantısı olan sunucuya gönder. Uzun süreli bağlantıların olduğu yüklerde Round Robin'den daha dengelidir. (Not: kaynak PDF'in cevap anahtarında A yazıyor; tanım gereği doğru cevap C'dir — anahtar baskı hatası.)"},
+
+{g:8, t:"Node.js", q:"Node.js'in tek thread üzerinde binlerce eşzamanlı bağlantıyı yönetebilmesini sağlayan temel mimari özellik aşağıdakilerden hangisidir?",
+ o:["Her istek için ayrı bir worker süreci başlatması (FPM modeli)",
+    "Olay tabanlı (event-driven), bloklamayan I/O kullanan Event Loop mimarisi",
+    "WSGI arayüzü ile senkron istek işleme",
+    "Multi-thread mimari ile her isteğe ayrı bir thread atanması",
+    "Tüm istekleri sırayla, FIFO kuyruğunda işlemesi"], a:1,
+ e:"Event Loop + non-blocking I/O: thread, I/O beklerken bloke olmaz; başka istekleri işler. Bu sayede tek thread binlerce eşzamanlı bağlantı yönetir."},
+
+{g:8, t:"Let's Encrypt", q:"Let's Encrypt sertifikalarının 90 günlük geçerlilik süresi göz önüne alındığında, sertifika yönetiminde aşağıdaki en iyi uygulamalardan hangisi tercih edilmelidir?",
+ o:["Yenilemeyi manuel olarak takvime eklemek ve süre dolduğunda yeniden kurmak",
+    "Sertifika süresi dolmadan önce manuel olarak yeni sertifika satın almak",
+    "Cron job veya systemd timer ile certbot renew komutunu otomatize etmek ve Nginx/Apache'yi otomatik reload etmek",
+    "90 gün dolduğunda HTTPS'i kapatıp HTTP'ye geri dönmek",
+    "Yenileme öncesi sunucuyu yeniden kurmak"], a:2,
+ e:"Kısa ömür kasıtlıdır: otomasyonu zorlar. certbot renew cron/systemd timer ile çalıştırılır, başarılı yenileme sonrası web sunucusu reload edilir → kesintisiz HTTPS."},
+
+{g:8, t:"C10K", q:"C10K problemi ilk olarak kim tarafından kavramsallaştırılmıştır?",
+ o:["Linus Torvalds","Brendan Eich","Dan Kegel","Igor Sysoev","James Gosling"], a:2,
+ e:"Dan Kegel 1999'da \"tek sunucuda 10.000 eşzamanlı bağlantı\" problemini tanımladı. Igor Sysoev bu problemi çözmek için Nginx'i yazdı."},
+
+{g:8, t:"Nginx Mimarisi", q:"Nginx'in yüksek eşzamanlı bağlantıları yönetebilmesini sağlayan temel mimari yaklaşım hangisidir?",
+ o:["Thread-per-connection modeli","Blocking I/O mimarisi","Event-Driven ve Non-blocking yapı","Çoklu veritabanı mimarisi","Hypervisor tabanlı sanallaştırma"], a:2,
+ e:"Nginx az sayıda worker process ile event-driven, non-blocking I/O kullanır; bağlantı başına thread/process açmaz → düşük bellek, yüksek eşzamanlılık. Apache'nin klasik modeliyle temel farkı budur."},
+
+{g:8, t:"Apache", q:"Apache'de performans artırımı amacıyla .htaccess kullanımını devre dışı bırakan direktif aşağıdakilerden hangisidir?",
+ o:["KeepAlive On","AllowOverride None","MaxRequestWorkers 2048","EnableSendfile On","ServerTokens Prod"], a:1,
+ e:"AllowOverride None → Apache her istekte dizin ağacındaki .htaccess dosyalarını aramayı bırakır; yapılandırma ana conf'tan okunur → ciddi I/O tasarrufu."},
+
+{g:8, t:"Java Sunucuları", q:"Aşağıdakilerden hangisi WildFly'ın Tomcat'e göre sunduğu özelliklerden biridir?",
+ o:["Yalnızca Servlet desteği sunması","Daha düşük RAM tüketmesi","Statik dosya sunucusu olması","EJB, JMS ve JTA gibi Jakarta EE servislerini desteklemesi","Sadece WebSocket işlemesi"], a:3,
+ e:"Tomcat hafif bir Servlet container'dır; WildFly tam Jakarta EE uygulama sunucusudur — EJB, JMS (mesajlaşma), JTA (dağıtık transaction) gibi kurumsal servisleri yerleşik sunar."},
+
+{g:8, t:"Nginx Yapılandırma", q:"Nginx yapılandırmasında sendfile on; direktifinin temel amacı nedir?",
+ o:["SSL sertifikalarını doğrulamak","TCP bağlantılarını sonlandırmak","Veriyi kullanıcı alanına kopyalamadan doğrudan iletmek","Dinamik içerikleri çalıştırmak","Gzip sıkıştırmasını etkinleştirmek"], a:2,
+ e:"sendfile, dosyayı kernel space'ten doğrudan sokete kopyalar (zero-copy); user space'e kopyalama adımı atlanır → statik dosya sunumunda CPU ve bellek tasarrufu."},
+
+{g:8, t:"HTTP/2 vs HTTP/3", q:"HTTP/2'nin yaşadığı \"Sıra Başı Engellemesi\" (Head-of-Line Blocking) sorununun temel nedeni nedir ve HTTP/3 bu sorunu nasıl çözer?",
+ o:["HTTP/2 UDP kullanır ve veri kaybını umursamaz; HTTP/3 ise TCP'ye geçerek veri sırasını güvenceye alır.",
+    "HTTP/2 tek bir TCP bağlantısında paket kaybı olursa, o paket gelene kadar tüm akışı durdurur; HTTP/3 (QUIC) bağımsız akışlar kullanarak sadece kaybolan kısmı bekletir, diğer dosyalar inmeye devam eder.",
+    "HTTP/2 şifreleme gerektirmediği için güvenlik duvarlarına takılır; HTTP/3 şifreleme (TLS) ekleyerek paketlerin kaybolmasını engeller.",
+    "HTTP/2 sunucudan istemciye tek yönlü veri gönderir; HTTP/3 ise çift yönlü iletim sağlayarak tıkanıklıkları önler."], a:1,
+ e:"HTTP/2 multiplexing yapar ama tek TCP bağlantısı üzerinde: bir paket kaybolursa TCP tüm akışları bekletir. HTTP/3, UDP üstünde QUIC kullanır; her akış bağımsızdır, kayıp yalnızca kendi akışını bekletir."},
+
+{g:8, t:"HTTP/3 / QUIC", q:"HTTP/3 protokolünün bağlantı kurulumunda (handshake) sağladığı en büyük yenilik aşağıdakilerden hangisidir?",
+ o:["TCP ve TLS el sıkışmalarını birbirinden tamamen ayırarak sunucu güvenliğini en üst düzeye çıkarması.",
+    "Sadece metin tabanlı veriler için el sıkışma yapıp, görselleri güvenlik kontrolü olmadan anında indirmesi.",
+    "Güvenlik (TLS 1.3) ve bağlantı el sıkışmasını tek bir adımda yapması ve daha önce bağlanılan sunucular için \"0-RTT\" ile anında veri aktarımına izin vermesi.",
+    "İstemci ve sunucu arasındaki tanışma sürecini tamamen ortadan kaldırarak bu görevi yönlendiricilere (router) bırakması."], a:2,
+ e:"QUIC, taşıma + TLS 1.3 el sıkışmasını birleştirir (1-RTT); tanıdık sunucuya 0-RTT ile ilk pakette veri gönderilebilir → belirgin gecikme kazancı."},
+
+{g:8, t:"WebSocket / QUIC", q:"WebSocket bağlantılarının HTTP/3 (QUIC) üzerinden çalışmasının, özellikle gerçek zamanlı çevrimiçi oyunlar gibi uygulamalarda sağladığı temel avantaj nedir?",
+ o:["Anlık ağ dalgalanmalarında ve paket kayıplarında, bağımsız akış yapısı sayesinde tüm oyun verisinin anlık olarak donmasını (lag) engellemesi.",
+    "Sunucu tarafında hiçbir işlemci gücüne ihtiyaç duymadan cihazlar arasında doğrudan bağlantı kurması.",
+    "Eski HTTP/1.1 bağlantılarını otomatik olarak şifreleyip \"Upgrade\" işlemlerini tamamen kaldırması.",
+    "Ağ üzerinde veri gönderirken bant genişliğini sınırlandırarak oyuncuların internet kotasını koruması."], a:0,
+ e:"QUIC'in bağımsız akışları sayesinde tek paket kaybı tüm bağlantıyı dondurmaz → gerçek zamanlı uygulamalarda lag hissi ciddi azalır."},
+
+{g:8, t:"CDN", q:"Bir İçerik Dağıtım Ağı (CDN) kullanmanın, fiziksel mesafeyi kısaltarak gecikmeyi (latency) düşürmesi dışındaki diğer temel faydaları nelerdir?",
+ o:["Kullanıcıların cihazlarına hızlandırıcı eklentiler yükleyerek tarayıcı performansını donanımsal olarak artırması.",
+    "Ana sunucudaki (origin) tüm veritabanı şifrelerini edge sunucularda açık bir şekilde saklayarak erişim hızını artırması.",
+    "Ana sunucunun üzerindeki trafik yükünü (bant genişliği ve işlem gücü) büyük oranda azaltması ve DDoS gibi büyük siber saldırıları dünya çapındaki noktalarında emerek ana sunucuyu koruması.",
+    "Statik dosyaları (görsel, CSS) silerek, sadece dinamik veritabanı sorgularının önbelleğe alınmasını sağlaması"], a:2,
+ e:"CDN; origin yükünü azaltır (statik içerik edge'den servis edilir) ve devasa DDoS trafiğini dağıtık altyapısında emerek ana sunucuyu korur."},
+
+/* ---------- GRUP 9 — E-Posta Sistemleri ---------- */
+{g:9, t:"Mail Mimarisi", q:"E-posta mesajlarının sunucular arasında taşınmasından ve alıcı sunucusuna iletilmesinden sorumlu olan temel bileşen aşağıdakilerden hangisidir?",
+ o:["MUA (Mail User Agent)","MDA (Mail Delivery Agent)","MTA (Mail Transfer Agent)","MSA (Mail Submission Agent)","DNS (Domain Name System)"], a:2,
+ e:"Zincir: MUA (istemci) → MSA (gönderim kabul) → MTA (sunucular arası taşıma, SMTP) → MDA (yerel kutuya teslim). Sunucular arası taşıma = MTA (Postfix, Exim, Sendmail)."},
+
+{g:9, t:"IMAP", q:"E-postaların sunucuda kalmasına, klasörleme ve arama gibi işlemlerin sunucu üzerinde yapılmasına ve çoklu cihazdan senkronize erişime olanak tanıyan protokol hangisidir?",
+ o:["IMAP","POP3","MIME","SMTP","FTP"], a:0,
+ e:"IMAP (143 / TLS 993): posta sunucuda kalır, klasörler ve okundu durumu tüm cihazlarda senkron. POP3 indirir-siler; SMTP yalnızca gönderim içindir."},
+
+{g:9, t:"SPF", q:"Bir alan adı adına e-posta gönderme yetkisine sahip sunucuları DNS kayıtları üzerinden tanımlayarak kimlik sahteciliğini önlemeye yardımcı olan güvenlik standardı aşağıdakilerden hangisidir?",
+ o:["DMARC","DKIM","SPF","SSL/TLS","MAPI"], a:2,
+ e:"SPF (Sender Policy Framework): alan adının DNS TXT kaydında yetkili gönderici IP'leri listelenir; alıcı sunucu gönderen IP'yi bu listeyle karşılaştırır. DKIM imza, DMARC ise SPF+DKIM üzerine politika katmanıdır."},
+
+{g:9, t:"SMTP Portları", q:"Mail Transfer Agent (MTA) yazılımlarının temel olarak kullandığı, mesajların gönderilmesi ve sunucular arası aktarımından sorumlu olan protokol hangi port numaralarını kullanır?",
+ o:["110 ve 995","143 ve 993","21 ve 23","80 ve 443","25 ve 587"], a:4,
+ e:"SMTP: 25 (sunucular arası aktarım), 587 (istemci gönderimi, STARTTLS). 110/995 POP3, 143/993 IMAP portlarıdır."},
+
+{g:9, t:"Dovecot", q:"Postfix ve Exim gibi açık kaynaklı MTA yazılımlarını kullanarak kurulmuş bir mail sunucusunda, gelen e-postayı alıcının yerel posta kutusuna (Maildir/Mbox) yazan ve IMAP/POP3 hizmetini sunan yaygın MDA yazılımı hangisidir?",
+ o:["Sendmail","Microsoft Exchange","Thunderbird","Dovecot","Roundcube"], a:3,
+ e:"Dovecot: MDA + IMAP/POP3 sunucusu — postayı Maildir/Mbox'a yazar, istemcilere sunar. Sendmail MTA, Thunderbird MUA, Roundcube webmail'dir."},
+
+{g:9, t:"Zimbra", q:"Aşağıdakilerden hangisi, kurumsal e-posta yönetiminde Microsoft Exchange Server'a açık kaynaklı bir alternatif olarak öne çıkan, entegre webmail, takvim ve anlık mesajlaşma yetenekleri sunan işbirliği platformudur?",
+ o:["Mozilla Thunderbird","iRedMail Dağıtımı","Postfix","Zimbra Collaboration Suite","Snappymail"], a:3,
+ e:"Zimbra: webmail + takvim + kişiler + mesajlaşmayı tek pakette sunan açık kaynak collaboration suite — Exchange'in açık kaynak muadili."},
+
+{g:9, t:"POP3", q:"E-postaları sunucudan indirerek kullanıcının cihazında saklayan ve genellikle bu işlemden sonra sunucudaki kopyasını silen, çevrimdışı erişim için avantaj sağlayan ancak çoklu cihaz senkronizasyonu olmayan protokol hangisidir?",
+ o:["IMAP","SMTP","POP3","EWS","MAPI"], a:2,
+ e:"POP3 (110 / TLS 995): indir-ve-sil modeli; posta tek cihazda kalır, senkronizasyon yoktur. Çoklu cihaz için IMAP gerekir."},
+
+{g:9, t:"Webmail", q:"Webmail sistemlerinin temel mimarideki rolü nedir?",
+ o:["Gelen e-postaları yerel posta kutusuna yazmak (MDA).",
+    "E-postaları sunucular arasında taşımak (MTA).",
+    "Kullanıcının MUA olarak web tarayıcısı üzerinden mevcut mail sunucusuna (IMAP/SMTP) bağlanmasını sağlayan istemci katmanı olmak.",
+    "DNS üzerinden MX kaydı sorgulamak.",
+    "E-postalara dijital imza eklemek (DKIM)."], a:2,
+ e:"Webmail (Roundcube, Snappymail) tarayıcıda çalışan bir MUA'dır: arka planda IMAP/SMTP ile sunucuya bağlanır. Taşıma veya teslim görevi yoktur."},
+
+{g:9, t:"Exim", q:"Monolitik mimariyi benimseyen, son derece esnek konfigürasyon yapısı (ACL motoru) ve string expansion mekanizması sayesinde özellikle paylaşımlı hosting (cPanel/DirectAdmin) ortamlarında yaygın kullanılan MTA yazılımı hangisidir?",
+ o:["Postfix","Sendmail","Exim","Dovecot","Microsoft Exchange"], a:2,
+ e:"Exim: monolitik, ACL motoru ve string expansion ile aşırı esnek → cPanel'in varsayılan MTA'sı. Postfix modüler mimaridir; Dovecot MTA değil MDA'dır."},
+
+{g:9, t:"Outlook", q:"E-posta istemcileri arasında yer alan ve Microsoft Exchange Server ile sağladığı derin entegrasyon sayesinde paylaşılan takvim, görev yöneticisi ve vekil erişimi (delegation) gibi PIM özelliklerini destekleyen ticari yazılım hangisidir?",
+ o:["Mozilla Thunderbird","Microsoft Outlook","Roundcube","Snappymail","Postfix"], a:1,
+ e:"Outlook, Exchange ile MAPI üzerinden derin entegrasyon kurar: paylaşılan takvim, görevler, delegation. Thunderbird açık kaynak MUA'dır ama bu Exchange özelliklerini natively sunmaz."},
+
+/* ---------- GRUP 10 — Mail Güvenliği & Kimlik Yönetimi ---------- */
+{g:10, t:"Kimlik Yönetimi", q:"Merkezi Kimlik Yönetimi sistemlerinin temel amacı aşağıdakilerden hangisidir?",
+ o:["Bilgisayarların işlem hızını artırmak","Kullanıcı hesaplarını ve erişim yetkilerini tek merkezden yönetmek","İnternet bağlantısını güçlendirmek","Yazıcıların bakımını otomatik yapmak","Antivirüs programı kurmak"], a:1,
+ e:"IAM (Identity & Access Management): hesap açma/kapama, yetkilendirme ve parola politikaları tek merkezden (AD, OpenLDAP) yönetilir → tutarlılık + denetlenebilirlik."},
+
+{g:10, t:"MFA", q:"Aşağıdakilerden hangisi Çok Faktörlü Kimlik Doğrulama (MFA) yöntemlerinden biridir?",
+ o:["Ekran parlaklığını artırmak","Klavye dilini değiştirmek","SMS ile doğrulama kodu göndermek","Bilgisayarı yeniden başlatmak","Tarayıcı geçmişini silmek"], a:2,
+ e:"MFA = bildiğin (parola) + sahip olduğun (telefon/token) + olduğun (biyometri) faktörlerden en az ikisi. SMS kodu \"sahip olduğun\" faktörüdür."},
+
+{g:10, t:"Spoofing", q:"Bir kurumda çalışan kullanıcıya, bankadan geliyormuş gibi görünen bir e-posta gönderilmiş ve kullanıcıdan giriş bilgilerini güncellemesi istenmiştir. Yapılan incelemede e-postanın gerçek banka sunucusundan gelmediği, ancak gönderici adresinin birebir aynı göründüğü tespit edilmiştir.\nBu durum aşağıdaki kavramlardan hangisi ile en doğru şekilde açıklanır?",
+ o:["Spam","Phishing","Spoofing","Malware","DoS saldırısı"], a:2,
+ e:"Gönderici adresinin sahte ama birebir aynı görünmesi = spoofing (adres sahteciliği). Phishing genel oltalama eylemidir; buradaki ayırt edici teknik detay From adresinin taklit edilmesidir. SPF/DKIM/DMARC tam da bunu engeller."},
+
+{g:10, t:"Greylisting", q:"Bir mail sunucusu, daha önce hiç iletişim kurmadığı bir kaynaktan gelen e-postayı ilk aşamada \"temporary reject\" ile reddetmekte, ancak aynı sunucudan belirli bir süre sonra tekrar gönderilen e-postayı kabul etmektedir.\nBu mekanizma aşağıdaki spam koruma yöntemlerinden hangisine aittir?",
+ o:["Blacklist","Whitelist","Greylisting","Rate Limiting","Content Filtering"], a:2,
+ e:"Greylisting: ilk denemeye geçici ret (4xx). Meşru MTA'lar kuyruğa alıp tekrar dener; spam botların çoğu denemez → spam elenmiş olur."},
+
+{g:10, t:"Active Directory", q:"Active Directory (AD) yapısının düzgün çalışabilmesi, ağdaki bilgisayarların Domain Controller (DC) sunucularını bulabilmesi ve kullanıcıların sorunsuz giriş yapabilmesi için arka planda kesinlikle çalışması gereken servis aşağıdakilerden hangisidir?",
+ o:["DHCP (Dynamic Host Configuration Protocol)","DNS (Domain Name System)","NTLM (New Technology LAN Manager)","GPO (Group Policy Object)","VPN"], a:1,
+ e:"İstemciler DC'leri DNS'teki SRV kayıtlarıyla (_ldap._tcp...) bulur. DNS yoksa domain'e giriş, Kerberos ve replikasyon çalışmaz — AD'nin bel kemiği DNS'tir."},
+
+{g:10, t:"AuthN vs AuthZ", q:"Bir çalışanın sabah ofise geldiğinde bilgisayarını kullanıcı adı ve şifresiyle başarıyla açması, ancak muhasebe departmanının paylaşımlı klasörüne girmeye çalıştığında \"Erişim Engellendi\" (Access Denied) hatası alması, kimlik yönetimi bileşenleriyle nasıl açıklanır?",
+ o:["Authentication (Kimlik Doğrulama) başarısız olmuş, Authorization (Yetkilendirme) başarılı olmuştur.",
+    "Kullanıcının Active Directory hesabı tamamen kilitlenmiştir.",
+    "Authentication başarılı olmuş, ancak kullanıcının o klasör için Authorization'ı (yetkisi) yoktur.",
+    "Şirket ağında OpenLDAP yerine Active Directory kullanıldığı için bu hata alınmıştır.",
+    "Active Directory hesabı kaldırılmıştır."], a:2,
+ e:"Authentication = \"sen kimsin?\" (giriş başarılı). Authorization = \"neye erişebilirsin?\" (klasör izni yok). Giriş yapabilmesi kimlik doğrulamanın, erişememesi yetkilendirmenin sonucudur."},
+
+{g:10, t:"DMARC Alignment", q:"Bir mail sunucusu, gelen e-postayı kontrol ettiğinde SPF ve DKIM doğrulamalarının başarılı olduğunu, ancak bu doğrulamalarda kullanılan domainlerin e-postanın \"From\" alanı ile uyuşmadığını tespit etmiştir. Yapılan incelemede, sistem yöneticisinin DMARC hizalama (alignment) ayarlarını yanlış yapılandırdığı belirlenmiştir.\nBu durumun temel nedeni aşağıdakilerden hangisidir?",
+ o:["Mail sunucusunun DNS erişiminin olmaması","SPF kaydının hiç tanımlanmamış olması","DKIM anahtarının uzunluğunun yetersiz olması","Mail içeriğinde zararlı yazılım bulunması","DMARC hizalama ayarlarının yanlış yapılandırılması"], a:4,
+ e:"DMARC yalnızca SPF/DKIM geçsin demez; doğrulanan domainin From alanıyla HİZALI olmasını ister. Alignment yanlış yapılandırılırsa meşru postalar bile DMARC'tan kalır."},
+
+{g:10, t:"DMARC Politikası", q:"Bir kurum, e-posta güvenliğini artırmak amacıyla DMARC yapılandırmasını doğrudan \"p=reject\" politikası ile başlatmış ve bazı geçerli e-postaların da reddedildiğini fark etmiştir. Yapılan analiz sonucunda SPF ve DKIM yapılandırmalarının tam olarak doğrulanmadan DMARC'ın aktif edildiği görülmüştür.\nBu durumun en olası nedeni aşağıdakilerden hangisidir?",
+ o:["SMTP protokolünün güvenli olmaması","Mail sunucusunun internet bağlantısının yavaş olması","Kullanıcıların zayıf parola kullanması","Mail kutusunun dolu olması","SPF ve DKIM yapılandırmalarının tamamlanmadan DMARC'ın devreye alınması"], a:4,
+ e:"Doğru sıra: önce SPF + DKIM kur ve doğrula → p=none ile izle (rapor topla) → p=quarantine → p=reject. Temel doğrulamalar bitmeden reject'e geçmek meşru postayı düşürür."},
+
+{g:10, t:"SPF Limiti", q:"RFC 7208 standardına göre, DoS saldırılarını önlemek amacıyla bir SPF (Sender Policy Framework) kaydının çözümlenmesi sırasında uygulanan maksimum DNS sorgu (lookup) limiti kaçtır?",
+ o:["5","10","15","Sınırsız"], a:1,
+ e:"SPF değerlendirmesinde en fazla 10 DNS lookup yapılabilir (include, a, mx, ptr, exists sayılır). Aşılırsa sonuç permerror olur — iç içe include'larda klasik tuzak."},
+
+{g:10, t:"DKIM", q:"Aşağıdakilerden hangisi DKIM (DomainKeys Identified Mail) mekanizmasının, e-postanın yolda değiştirilmediğini ve içeriğin bütünlüğünü kanıtlamak için kullandığı temel yöntemdir?",
+ o:["Gönderen sunucunun IP adresini beyaz listeye eklemek",
+    "Mesajın içeriğinden bir Hash oluşturup bunu Private Key (Özel Anahtar) ile imzalayarak dijital mühür oluşturmak",
+    "Sadece e-postanın gönderim saatini kontrol etmek",
+    "Kullanıcıların e-posta şifrelerini periyodik olarak değiştirmesini zorunlu kılmak"], a:1,
+ e:"DKIM: içerik hash'lenir, gönderen sunucunun özel anahtarıyla imzalanır; alıcı DNS'teki açık anahtarla doğrular. İmza tutuyorsa içerik yolda değişmemiştir. IP tabanlı kontrol SPF'in işidir."},
+
+/* ---------- GRUP 11 — Linux Sistem Güvenliği ---------- */
+{g:11, t:"SELinux Modları", q:"Bir sistem yöneticisi, yeni kurulan bir web sunucusunda SELinux politikalarını yapılandırırken uygulamaların engellenmeden çalışmasını, ancak olası politika ihlallerinin sistem tarafından kayıt altına alınmasını (loglanmasını) istemektedir. Aşağıdaki ayarlamalardan hangisi bu amaca uygundur?",
+ o:["SELinux'u 'Enforcing' moduna almak","SELinux'u 'Permissive' moduna almak","SELinux'u 'Disabled' moduna almak","Sunucuyu AppArmor 'Complain' profiline geçirmek"], a:1,
+ e:"Permissive modda ihlaller engellenmez ama loglanır → politika geliştirme ve sorun giderme için tasarlanmıştır. Enforcing engeller, Disabled tamamen kapatır."},
+
+{g:11, t:"SELinux vs AppArmor", q:"SELinux ve AppArmor'un kimlik ve etiketleme modelleri (nesneleri tanımlama biçimleri) göz önüne alındığında, aralarındaki temel mimari fark aşağıdakilerden hangisinde doğru olarak verilmiştir?",
+ o:["Her iki güvenlik modülü de kısıtlamaları dosya sistemindeki mutlak yola (path) göre belirler.",
+    "SELinux yol tabanlı (path-based) kısıtlamalar kullanırken, AppArmor inode düzeyinde kısıtlamalar uygular.",
+    "AppArmor nesnelere güvenlik etiketi (security context) atarken, SELinux sadece port tabanlı engelleme yapar.",
+    "SELinux nesnelere inode düzeyinde bir güvenlik etiketi atarken, AppArmor kısıtlamaları dosya sistemindeki mutlak yola (path) göre uygular."], a:3,
+ e:"SELinux label-based: her nesneye inode düzeyinde güvenlik bağlamı (context) atanır. AppArmor path-based: kurallar mutlak dosya yoluna göre yazılır → yapılandırması daha kolay, SELinux daha granüler."},
+
+{g:11, t:"Yama Yönetimi", q:"Bir sistem yöneticisi, üretim sunucusundaki kritik bir güvenlik açığını (CVSS: 9.5) yamalamayı planlamaktadır. Aşağıdaki işlemlerden hangisi doğru sıralama ile verilmiştir?",
+ o:["Doğrudan production'a uygula → Sonra yedek al → Test et",
+    "Test ortamında dene → Snapshot al → Bakım penceresinde production'a uygula → Doğrula",
+    "CVE numarasını raporla → Bekle → Bir sonraki sürüme kadar ertele",
+    "Yalnızca güvenlik duvarında kural oluştur; güncelleme yapmaya gerek yoktur"], a:1,
+ e:"Kurumsal yama süreci: Test → Yedek/Snapshot → Uygulama → Doğrulama. CVSS 9+ açıklar acil planlanır ama sıra atlanmaz; testsiz production yaması ayrı bir kesinti riskidir."},
+
+{g:11, t:"dnf --security", q:"Aşağıdakilerden hangisi \"dnf upgrade --security\" komutunun \"dnf upgrade\" komutundan temel farkını doğru biçimde ifade etmektedir?",
+ o:["'--security' parametresi güncelleme hızını artırır",
+    "'--security' yalnızca güvenlik sınıfında etiketlenmiş güncellemeleri uygular; özellik güncellemelerine dokunmaz",
+    "'dnf upgrade' yalnızca güvenlik yamalarını uygular; '--security' tüm paketleri günceller",
+    "Her iki komut da aynı işlemi gerçekleştirir; fark yoktur"], a:1,
+ e:"--security yalnızca güvenlik advisory'li paketleri filtreler → üretimde özellik güncellemesi riski almadan sadece açıklar kapatılır."},
+
+{g:11, t:"SSH Sertleştirme", q:"Bir kullanıcı, SSH servisinin varsayılan 22 portu yerine farklı bir port üzerinden çalıştırılmasını istemektedir. Bunun temel amacı aşağıdakilerden hangisidir?",
+ o:["Sunucunun işlemci performansını artırmak","SSH bağlantı hızını yükseltmek","Otomatik port taraması yapan saldırıların büyük kısmını engellemek","Şifreleme algoritmasını değiştirmek"], a:2,
+ e:"Port değişikliği otomatik tarama botlarının çoğunu eler (security through obscurity — tek başına yeterli değil; key auth + fail2ban ile birlikte kullanılır)."},
+
+{g:11, t:"SSH Anahtarları", q:"SSH bağlantısında kullanılan anahtar tabanlı kimlik doğrulama yöntemiyle ilgili aşağıdaki ifadelerden hangisi doğrudur?",
+ o:["Private key sunucuya gönderilir ve orada saklanır.",
+    "Public key yalnızca istemci tarafında tutulur.",
+    "Anahtar tabanlı doğrulama, parola tabanlı doğrulamaya göre daha güvenlidir.",
+    "SSH anahtarları yalnızca dosya transferlerinde kullanılabilir."], a:2,
+ e:"Key auth brute-force ve parola sızıntısına dayanıklıdır. Düzen ters olanlara dikkat: private key İSTEMCİDE kalır, public key sunucuya (authorized_keys) konur."},
+
+{g:11, t:"SSL/TLS", q:"SSL/TLS bağlantısında sunucunun dijital sertifikasının kontrol edilmesinin temel amacı nedir?",
+ o:["İnternet hızını artırmak","Sunucunun güvenilirliğini doğrulamak","Veritabanını optimize etmek","Sunucunun işletim sistemini güncellemek"], a:1,
+ e:"Sertifika kontrolü, istemcinin gerçekten hedeflediği sunucuyla konuştuğunu kanıtlar (CA imza zinciri) → man-in-the-middle engellenir."},
+
+{g:11, t:"2FA", q:"İki Faktörlü Kimlik Doğrulama (2FA) ile ilgili aşağıdakilerden hangisi doğrudur?",
+ o:["Aynı anda iki farklı parola kullanılması 2FA sayılır.",
+    "2FA yalnızca biyometrik doğrulama ile yapılabilir.",
+    "2FA, birbirinden bağımsız en az iki farklı doğrulama faktörü gerektirir.",
+    "2FA sadece bankacılık sistemlerinde kullanılır."], a:2,
+ e:"Faktörler: bilgi (parola), sahiplik (telefon/token), biyometri. 2FA = FARKLI türden en az iki faktör. İki parola = tek faktör (bilgi), 2FA sayılmaz."},
+
+{g:11, t:"OTP Riskleri", q:"SMS tabanlı OTP yönteminin en önemli güvenlik risklerinden biri aşağıdakilerden hangisidir?",
+ o:["SQL Injection","SIM Swapping saldırısı","Buffer Overflow","DNS Spoofing"], a:1,
+ e:"SIM Swapping: saldırgan operatörü kandırıp numarayı kendi SIM'ine taşır → SMS OTP'ler saldırgana gider. Bu yüzden TOTP uygulaması/donanım anahtarı SMS'ten güvenlidir."},
+
+{g:11, t:"Nginx", q:"Nginx web sunucusunun yüksek performans sağlamasının temel nedeni aşağıdakilerden hangisidir?",
+ o:["Her istek için ayrı process oluşturması","Sadece PHP uygulamalarını çalıştırması","Olay güdümlü (event-driven) ve asenkron mimari kullanması",".htaccess dosyalarını desteklemesi"], a:2,
+ e:"Non-blocking I/O + event loop → binlerce eşzamanlı bağlantı, düşük bellek. İstek başına process açmak Apache'nin klasik (prefork) modelidir."},
+
+{g:11, t:"Apache", q:"Aşağıdakilerden hangisi Apache HTTP Server'ın avantajlarından biridir?",
+ o:["Minimal saldırı yüzeyine sahip olması","Yerleşik rate limiting mekanizması sunması",".htaccess ile esnek yapılandırma desteği sağlaması","Dinamik modül yüklemeyi desteklememesi"], a:2,
+ e:".htaccess ile dizin bazlı, sunucu yeniden başlatmadan yapılandırma — paylaşımlı hosting'de büyük avantaj. (Performans istenince kapatılır: AllowOverride None.)"},
+
+{g:11, t:"Zero Trust", q:"Zero Trust (Sıfır Güven) mimarisinde, bir saldırganın sisteme sızması durumunda ağın tamamında serbestçe hareket etmesini (yatay hareket) engellemek amacıyla ağı küçük güvenlik bölgelerine ayırma işlemine ne ad verilir?",
+ o:["Çok Faktörlü Kimlik Doğrulama (MFA)","Mikro Segmentasyon","En Az Yetki Prensibi (Least Privilege)","Sürekli İzleme ve Denetim","Geleneksel Ağ Güvenlik Duvarı (Firewall)"], a:1,
+ e:"Mikro segmentasyon: ağ küçük güvenlik bölgelerine ayrılır; saldırgan sızsa bile lateral movement yapamaz — veritabanı sunucuları ile kullanıcı cihazları ayrı segmentlerde tutulur."},
+
+{g:11, t:"Least Privilege", q:"Bir şirketteki muhasebe çalışanının, yalnızca kendi departmanıyla ilgili finansal verilere erişebilmesi sağlanırken, sistem yönetim araçlarına veya diğer departmanların veritabanlarına erişiminin kısıtlanması Zero Trust mimarisinin hangi temel prensibi ile açıklanır?",
+ o:["Sürekli İzleme ve Denetim","Mikro Segmentasyon","En Az Yetki Prensibi (Least Privilege)","Çok Faktörlü Kimlik Doğrulama (MFA)","Cihaz Güvenliği Kontrolü"], a:2,
+ e:"Least Privilege: kullanıcıya görevini yapacak MİNİMUM yetki verilir. Mikro segmentasyon ağı böler; burada kısıtlanan şey kullanıcının yetkisi → least privilege."},
+
+/* ---------- GRUP 12 — Log Yönetimi & İzleme ---------- */
+{g:12, t:"ELK / Kibana", q:"Elasticsearch ekosisteminde, indekslenen verileri analiz etmek, kullanıcı dostu grafikler oluşturmak ve bu grafikleri panolar (dashboard) üzerinde görselleştirmek için kullanılan ön yüz aracı aşağıdakilerden hangisidir?",
+ o:["Logstash","Prometheus","Kibana","Zabbix","Alertmanager"], a:2,
+ e:"ELK: Elasticsearch (depolama/arama) + Logstash (toplama/işleme) + Kibana (görselleştirme). Kibana ön yüz/dashboard katmanıdır."},
+
+{g:12, t:"Graylog", q:"Graylog mimarisinde, yüksek hacimli log patlamalarında (Log Spikes) uçucu belleğin (RAM) dolmasını ve ağ paketlerinin düşmesini (Data Loss) engelleyen; Apache Kafka'dan esinlenilmiş, logları diske sıralı (sequential) olarak yazan kuyruk mekanizması aşağıdakilerden hangisidir?",
+ o:["In-Memory Buffer","Message Journal","Elasticsearch Inverted Index","MongoDB Replica Set","Filebeat Registry"], a:1,
+ e:"Message Journal: gelen loglar önce diske sıralı yazılır (Kafka tarzı); işleme yetişemese bile veri kaybolmaz. RAM buffer taşmasına karşı tampon görevi görür."},
+
+{g:12, t:"GELF", q:"Geleneksel Syslog protokolünün 1024 byte boyut sınırı ve düz metin (plain text) darboğazlarını aşmak amacıyla, logları JSON formatında ağ üzerinde otomatik sıkıştırarak (Compression) ve gerektiğinde parçalara bölerek (Chunking) iletmek için Graylog tarafından geliştirilen standart aşağıdakilerden hangisidir?",
+ o:["PromQL (Prometheus Query Language)","CEF (Common Event Format)","Grok Patterns","GELF (Graylog Extended Log Format)","Netflow v9"], a:3,
+ e:"GELF: JSON tabanlı, sıkıştırma + chunking destekli log formatı — syslog'un boyut ve yapı kısıtlarını aşar. PromQL sorgu dili, Grok ise ayrıştırma desenidir."},
+
+{g:12, t:"Red Team", q:"Gerçek saldırgan davranışlarını simüle ederek kurumların güvenlik açıklarını ortaya çıkarmayı, yetki yükseltme ve lateral movement gibi saldırı tekniklerini kontrollü şekilde uygulamayı amaçlayan siber güvenlik yaklaşımı aşağıdakilerden hangisidir?",
+ o:["SIEM (Security Information and Event Management)","Blue Team","Red Team","Threat Hunting","Endpoint Detection and Response (EDR)"], a:2,
+ e:"Red Team saldırıyı simüle eder (offensive); Blue Team savunur; Threat Hunting proaktif iz arar; SIEM/EDR araç katmanlarıdır."},
+
+{g:12, t:"Zabbix vs Grafana", q:"Zabbix ve Grafana arasındaki temel mimari fark nedir?",
+ o:["Grafana veri toplar, Zabbix görselleştirir",
+    "Zabbix yalnızca bulut ortamlarında çalışır",
+    "Zabbix veri toplarken Grafana harici kaynaklara bağlanarak görselleştirme yapar",
+    "İkisi de birbirinden bağımsız veri tabanı kullanmaz"], a:2,
+ e:"Zabbix uçtan uca izleme sistemidir: agent/SNMP ile veriyi kendisi toplar. Grafana veri toplamaz; Prometheus, Zabbix, Elasticsearch gibi kaynaklara bağlanıp görselleştirir."},
+
+{g:12, t:"SIEM", q:"SIEM sistemlerinin temel işlevi aşağıdakilerden hangisidir?",
+ o:["Ağ trafiğini şifreleyerek dışarıdan erişimi engellemek",
+    "Farklı kaynaklardan gelen logları toplayıp korelasyon kurallarıyla analiz ederek tehdit tespit etmek",
+    "Yalnızca firewall loglarını izleyerek port tarama saldırılarını engellemek",
+    "Kullanıcı parolalarını şifreleyerek kimlik doğrulama güvenliğini sağlamak"], a:1,
+ e:"SIEM (örn. Splunk, QRadar, Wazuh): tüm kaynaklardan log toplar, normalize eder, korelasyon kurallarıyla ilişkilendirir → tek olayda görünmeyen saldırı desenlerini yakalar, alarm üretir."},
+
+/* ---------- GRUP 13 — Açık Kaynak Ekosistemi ---------- */
+{g:13, t:"Özgür Yazılım vs Açık Kaynak", q:"\"Özgür Yazılım\" (Free Software) ile \"Açık Kaynak\" (Open Source) yaklaşımları arasındaki temel fark aşağıdakilerden hangisidir?",
+ o:["Özgür yazılım tamamen ücretsiz olmayı savunurken, açık kaynak ücretli satışı hedefler.",
+    "Özgür yazılım işin etik ve felsefi boyutuyla (kullanıcı özgürlüğü) ilgilenirken, açık kaynak geliştirme metodolojisine ve pragmatik faydalara odaklanır.",
+    "Özgür yazılımda kodlar asla değiştirilemez, açık kaynakta istenildiği gibi değiştirilebilir.",
+    "Açık kaynak sadece Linux ekosistemini kapsarken, özgür yazılım Windows sistemleri içindir.",
+    "Özgür yazılım vakıflar tarafından yönetilirken, açık kaynak sadece bireyler tarafından yönetilir."], a:1,
+ e:"Stallman'ın Özgür Yazılım Hareketi özgürlüğü ETİK zorunluluk görür; Açık Kaynak Hareketi mühendislik/ekonomik fayda penceresinden bakar. \"Free\" buradaki anlamıyla bedava değil, özgür demektir."},
+
+{g:13, t:"Lisans Türleri", q:"MIT, BSD ve Apache gibi \"Permissive\" (İzin Verici) lisanslar ile GPL gibi \"Copyleft\" lisansları birbirinden ayıran en belirgin özellik aşağıdakilerden hangisidir?",
+ o:["Permissive lisanslar kodun ticari ürünlerde (kapalı kaynak olarak) kullanılmasına izin verirken, Copyleft lisanslar türetilen kodun da aynı lisansla açık kaynak olmasını zorunlu kılar.",
+    "Copyleft lisanslı projeler GitHub'da barındırılamaz.",
+    "Permissive lisanslarda yazarın ismini (copyright) belirtmek yasaktır.",
+    "Copyleft lisanslı yazılımlar sadece akademik araştırma amacıyla kullanılabilir.",
+    "Permissive lisanslar projeye dışarıdan katkı yapılmasını (Pull Request) engeller."], a:0,
+ e:"Copyleft (GPL): türev çalışma da aynı lisansla açılmak zorunda (\"viral\"). Permissive (MIT/BSD/Apache): kapalı kaynak ticari üründe kullanmak serbest, yalnızca telif bildirimi korunur."},
+
+{g:13, t:"Pull Request", q:"GitHub veya GitLab gibi modern sürüm kontrol platformlarında, bir geliştiricinin kendi kopyasında (fork/branch) yaptığı değişiklikleri ana projeye entegre etmek amacıyla başlattığı onay ve inceleme sürecine ne ad verilir?",
+ o:["Commit Review","Issue Tracking","Pull Request (Merge Request)","Code Clone","Continuous Deployment"], a:2,
+ e:"Pull Request (GitLab'da Merge Request): değişikliğin ana dala alınması için inceleme + tartışma + onay süreci. Açık kaynak katkı modelinin merkezidir."},
+
+{g:13, t:"Bus Factor", q:"Açık kaynak projelerde geliştirme sürecinin sadece bir veya birkaç kritik kişiye bağlı kalması durumunda ortaya çıkan ve projenin devamlılığını tehdit eden riske literatürde ne ad verilir?",
+ o:["Spaghetti Code Faktörü","Otobüs Faktörü (Bus Factor)","Kuluçka Süreci (Incubation)","Vendor Lock-in (Üretici Bağımlılığı)","Copyleft Paradoksu"], a:1,
+ e:"Bus Factor: \"kaç kişi otobüs altında kalırsa proje durur?\" Düşük bus factor = tek kişiye bağımlılık riski. Vakıflar (Linux Foundation, ASF) bu riski kurumsallaştırarak azaltır."},
+
+{g:13, t:"Apache Vakfı", q:"Aşağıdaki vakıflardan hangisi, karar alma süreçlerinde kurumsal şirketlerin finansal sponsorluğundan ziyade, tamamen geliştiricilerin sağladığı koda ve emeğe dayalı bir \"Meritokrasi\" (liyakat) sistemi uygulamasını felsefesi (\"Community over code\") olarak benimsemiştir?",
+ o:["The Linux Foundation","Cloud Native Computing Foundation (CNCF)","Apache Software Foundation (ASF)","Free Software Foundation (FSF)","Mozilla Foundation"], a:2,
+ e:"ASF'nin \"The Apache Way\" felsefesi: community over code, meritokrasi — söz hakkı sponsorlukla değil katkıyla kazanılır."},
+
+{g:13, t:"Açık Kaynak Tanımı", q:"Aşağıdakilerden hangisi \"Açık Kaynak\" (Open Source) yazılımın temel özelliklerinden biri değildir?",
+ o:["Kaynak kodunun herkes tarafından incelenebilmesi",
+    "Yazılımın her zaman tamamen ücretsiz ve kâr amacı gütmeden yapılması zorunluluğu",
+    "Kodun ihtiyaca göre değiştirilip geliştirilebilmesi",
+    "Geliştirici topluluklarının katkısına açık olması",
+    "Başka projelerde kullanılmak üzere yeniden dağıtılabilir olması"], a:1,
+ e:"Açık kaynak ≠ bedava. Ticari satış ve kâr serbesttir (Red Hat modeli); asıl şart kodun erişilebilir, değiştirilebilir ve yeniden dağıtılabilir olmasıdır."},
+
+{g:13, t:"Copyleft / GPL", q:"\"Bu lisansa sahip bir kodu alıp projenizde kullanır ve kodda değişiklik yaparsanız, ürettiğiniz yeni yazılımı da aynı lisansla açık kaynak olarak paylaşmak zorundasınız.\"\nYukarıda \"viral\" (bulaşıcı) etkiye sahip olduğu belirtilen ve kodun sonsuza dek özgür kalmasını hedefleyen lisans türü aşağıdakilerden hangisidir?",
+ o:["Permissive (İzin Verici) Lisans","MIT Lisansı","Copyleft (Örn: GPL) Lisans","Apache 2.0 Lisansı","BSD Lisansı"], a:2,
+ e:"Viral/bulaşıcı etki = copyleft (GPL ailesi): türev her zaman aynı lisansla açık kalır. MIT/Apache/BSD permissive'dir, bu zorunluluğu taşımaz."},
+
+{g:13, t:"MIT Lisansı", q:"Geliştiriciye maksimum özgürlük sunan; alınan kodun değiştirilerek tamamen kapalı kaynaklı ve ticari bir ürünün parçası yapılmasına izin veren \"Permissive (İzin Verici)\" lisanslara en popüler örnek hangisidir?",
+ o:["GNU GPL","AGPL","LGPL","MIT Lisansı","Creative Commons Non-Commercial"], a:3,
+ e:"MIT: en sade permissive lisans — yalnızca telif bildirimi korunur, gerisi serbest. React, Rails, jQuery MIT kullanır. GPL/AGPL/LGPL copyleft ailesidir."},
+
+{g:13, t:"Git", q:"2005 yılında Linux işletim sisteminin yaratıcısı Linus Torvalds tarafından geliştirilen ve günümüzde açık kaynak projelerin belkemiği olan \"dağıtık versiyon kontrol sistemi\" aşağıdakilerden hangisidir?",
+ o:["GitHub","GitLab","Bitbucket","Git","Docker"], a:3,
+ e:"Git = dağıtık versiyon kontrol SİSTEMİ (araç). GitHub/GitLab/Bitbucket, Git depolarını barındıran PLATFORMlardır — klasik karıştırma sorusu."},
+
+{g:13, t:"GitLab", q:"GitHub'a güçlü bir alternatif olan; özellikle kodlarını dışarıda bir bulut sisteminde tutmak istemeyen şirketler için \"kendi sunucusuna kurabilme (Self-Hosted / On-Premise)\" özelliği ve yerleşik CI/CD araçlarıyla öne çıkan platform hangisidir?",
+ o:["GitLab","Stack Overflow","Jira","Trello","Kubernetes"], a:0,
+ e:"GitLab: self-hosted kurulum + yerleşik CI/CD (gitlab-ci.yml) ile kurum içi DevOps platformu olarak öne çıkar."},
+
+/* ---------- GRUP 14 — Kurumsal Açık Kaynak Altyapıları ---------- */
+{g:14, t:"SELinux", q:"SELinux güvenlik modülüyle ilgili aşağıdaki ifadelerden hangisi DOĞRUDUR?",
+ o:["SELinux, Ubuntu'nun varsayılan güvenlik modülüdür; AppArmor ile birlikte çalışmaz.",
+    "SELinux yalnızca dosya sistemi erişimini denetler; ağ portlarına ve cihazlara uygulanamaz.",
+    "SELinux, dosya sahibinin izin verdiği her erişime izin veren DAC modeli üzerine kuruludur.",
+    "SELinux, MAC modeli ile çalışır; merkezi politika dosyaları hangi sürecin neye erişebileceğini tanımlar ve dosya sahibi bu politikayı geçersiz kılamaz.",
+    "SELinux Enforcing modunda yalnızca log tutar; gerçek engelleme Permissive modda gerçekleşir."], a:3,
+ e:"SELinux MAC (Mandatory Access Control) modelidir: merkezi politika her erişim kararını belirler, dosya sahibi (hatta root) geçersiz kılamaz. Red Hat ailesinin varsayılanıdır; Ubuntu AppArmor kullanır. Enforcing engeller, Permissive loglar."},
+
+{g:14, t:"LiderAhenk", q:"Aşağıdaki LiderAhenk ifadelerinden hangisi YANLIŞTIR?",
+ o:["LiderAhenk, Lider sunucusu ile Ahenk istemci agent arasında XMPP protokolü üzerinden iletişim kurar.",
+    "LiderAhenk, Windows Active Directory + Group Policy işlevselliğine eşdeğer açık kaynak bir çözümdür.",
+    "Ahenk agent yalnızca Pardus işletim sistemine kurulabilir; Ubuntu veya Debian sistemlerde çalışmaz.",
+    "LiderAhenk ile tüm ağdaki bilgisayarlara uzaktan yazılım kurulum ve kaldırma işlemi yapılabilir.",
+    "MEB bünyesinde 570.000'den fazla okul bilgisayarı LiderAhenk ile merkezi olarak yönetilmektedir."], a:2,
+ e:"Yanlış olan C: Ahenk agent Pardus'a özel değildir; Debian, Ubuntu ve diğer dağıtımlara da kurulabilir — LiderAhenk heterojen Linux ortamlarını destekler."},
+
+{g:14, t:"CentOS Krizi", q:"CentOS Linux 8'in 2021'de durdurulması hangi açık kaynak avantajını en iyi örneklemektedir?",
+ o:["Açık kaynak yazılımların her zaman ücretli alternatiflere kıyasla daha güvenli olduğunu.",
+    "Açık kaynak ekosisteminin tedarikçi kararlarına karşı fork özgürlüğü sayesinde topluluğun hızla Rocky Linux ve AlmaLinux gibi alternatifler üretebilme kapasitesini.",
+    "Red Hat'in kurumsal destek anlaşmalarının müşteriler için her zaman avantajlı olduğunu.",
+    "Açık kaynak yazılımların lisans maliyetinin her zaman sıfır olduğunu.",
+    "Linux dağıtımlarının yalnızca büyük şirketler tarafından geliştirilebileceğini."], a:1,
+ e:"Fork özgürlüğü açık kaynağın en güçlü güvencesidir: CentOS kesilince topluluk 6 ay içinde Rocky Linux ve AlmaLinux'u (tam RHEL ikili uyumlu) üretti. Kapalı kaynakta böyle çıkış yolu yoktur."},
+
+{g:14, t:"Ceph CRUSH", q:"Ceph depolama mimarisindeki CRUSH algoritmasının temel özelliği nedir?",
+ o:["Merkezi bir metadata sunucusuna sorgu yaparak verinin hangi OSD'de olduğunu öğrenir.",
+    "Veriyi yalnızca SSD tabanlı depolama düğümlerine dağıtır; HDD kullanımına izin vermez.",
+    "Her dosyayı şifreler ve yalnızca cluster yöneticisinin çözebileceği anahtarla saklar.",
+    "Merkezi dizin sunucusu gerektirmeden, cluster haritasını (cluster map) kullanarak veriyi OSD'lere deterministik biçimde dağıtır; her istemci doğrudan ilgili OSD'ye yazar.",
+    "Veriyi yalnızca tek bir OSD'de saklar; replikasyonu ayrı bir yazılım katmanı yönetir."], a:3,
+ e:"CRUSH merkezi metadata sunucusu olmadan çalışır: istemci cluster map ile hedef OSD'yi kendisi hesaplar ve doğrudan yazar → darboğazsız ölçeklenme + self-healing."},
+
+{g:14, t:"Prometheus vs Zabbix", q:"Prometheus'un 'pull modeli' ve Zabbix'in yaklaşımı arasındaki temel fark nedir?",
+ o:["Prometheus log verilerini Loki'ye push eder; Zabbix ise metrikleri Elasticsearch'ten pull eder.",
+    "Prometheus, izlenen hedeflerden metrikleri kendisi düzenli aralıklarla HTTP üzerinden scrape eder (pull); Zabbix agent ise metrikleri sunucuya aktif olarak gönderir (push/active check).",
+    "Prometheus yalnızca Kubernetes ortamında çalışır; Zabbix ise yalnızca fiziksel sunucuları izleyebilir.",
+    "İki sistem arasında pull/push farkı yoktur; her ikisi de UDP syslog protokolüyle veri toplar.",
+    "Prometheus SNMP protokolünü kullanır; Zabbix ise yalnızca HTTP üzerinden veri toplar."], a:1,
+ e:"Pull (Prometheus): sunucu hedefleri scrape eder → merkezi kontrol, kolay keşif. Push (Zabbix active): agent veriyi gönderir → firewall arkasını izleyebilme avantajı."},
+
+/* ---------- GRUP 15 — DevOps & CI/CD ---------- */
+{g:15, t:"DevOps", q:"DevOps yaklaşımının temel amacı aşağıdakilerden hangisidir?",
+ o:["Yalnızca sunucu maliyetini artırmak","Geliştirme ve operasyon ekipleri arasında iş birliği, otomasyon ve hızlı geri bildirim sağlamak","Sadece Windows Server kullanmak","Test süreçlerini tamamen kaldırmak","Kod incelemeyi yasaklamak"], a:1,
+ e:"DevOps = Dev + Ops duvarını kaldırmak: otomasyon (CI/CD), ortak sorumluluk, hızlı geri bildirim döngüleri → daha sık ve güvenilir teslimat."},
+
+{g:15, t:"CD vs CD", q:"Continuous Delivery ile Continuous Deployment arasındaki temel fark nedir?",
+ o:["İkisi tamamen aynıdır",
+    "Continuous Delivery'de üretime geçiş genellikle manuel onayla yapılırken Continuous Deployment'ta bu süreç otomatik gerçekleşebilir",
+    "Continuous Deployment sadece local ortamda çalışır",
+    "Continuous Delivery test gerektirmez",
+    "Continuous Deployment Git kullanmaz"], a:1,
+ e:"Delivery: kod her an üretime ÇIKABİLİR durumda, son adım manuel onay. Deployment: testleri geçen her değişiklik otomatik üretime gider — insan onayı yok."},
+
+{g:15, t:"Docker", q:"Docker image için en doğru ifade hangisidir?",
+ o:["Çalışan container'ın log dosyasıdır","Uygulama ve bağımlılıkları içeren çalıştırılabilir şablondur","Kubernetes node'udur","Terraform state dosyasıdır","Git branch türüdür"], a:1,
+ e:"Image = salt-okunur şablon (uygulama + bağımlılıklar + katmanlar). Container = image'ın çalışan örneği."},
+
+{g:15, t:"Kubernetes Service", q:"Kubernetes Service nesnesinin temel görevi nedir?",
+ o:["Pod'lara sabit ağ erişimi sağlamak","Git commit geçmişini değiştirmek","Dockerfile yazmak","Terraform provider indirmek","SSH anahtarı üretmek"], a:0,
+ e:"Pod'lar geçicidir, IP'leri değişir. Service sabit bir sanal IP/DNS adı sunar ve trafiği arkasındaki sağlıklı pod'lara dağıtır."},
+
+{g:15, t:"Terraform State", q:"Terraform state dosyası neden önemlidir?",
+ o:["Sadece terminal rengini ayarlar","Gerçek altyapı kaynakları ile kodda tanımlanan altyapı durumunu eşleştirir","Docker image katmanı üretir","GitHub Actions runner başlatır","Pod loglarını siler"], a:1,
+ e:"State, kodda tanımlı kaynaklar ile gerçekte var olan kaynakları eşler; plan/apply farkı bundan hesaplanır. Ekip çalışmasında remote state (S3/GCS) + kilitleme şarttır."},
+
+{g:15, t:"Ansible", q:"Ansible'ın agentless olarak adlandırılmasının nedeni nedir?",
+ o:["Hiç ağ kullanmaması","Yönetilen makinelerde ayrı bir ajan kurulumu zorunlu olmadan SSH veya WinRM üzerinden çalışabilmesi","Sadece Windows üzerinde çalışması","State dosyası tutması","Git deposu olmadan çalışamaması"], a:1,
+ e:"Ansible hedefe ajan kurmaz: Linux'a SSH, Windows'a WinRM ile bağlanır; hedefte Python yeterlidir. YAML playbook'lar idempotenttir."},
+
+{g:15, t:"IaC", q:"Infrastructure as Code yaklaşımı aşağıdakilerden hangisini sağlar?",
+ o:["Altyapıyı yalnızca grafik arayüz üzerinden yönetme","Altyapı değişikliklerini kod gibi sürümleme, denetleme ve tekrarlanabilir hale getirme","Test süreçlerini kaldırma","Commit geçmişini silme","Container kullanımını yasaklama"], a:1,
+ e:"IaC: altyapı bildirimsel dosyalarla tanımlanır → Git'te sürümlenir, code review'dan geçer, aynı ortam defalarca aynı şekilde kurulabilir."},
+
+{g:15, t:"GitOps", q:"GitOps modelinde Git deposu neyi temsil eder?",
+ o:["Geçici log klasörünü","Sistemin istenen durumunu gösteren tek doğruluk kaynağını","CPU scheduler'ı","Docker daemon'ı","Fiziksel switch'i"], a:1,
+ e:"GitOps'ta Git = single source of truth (istenen durum). Argo CD/Flux, cluster'ın gerçek durumunu Git'tekiyle sürekli karşılaştırıp eşitler (reconciliation)."},
+
+{g:15, t:"Trunk-Based", q:"Trunk based development hangi özelliğiyle öne çıkar?",
+ o:["Çok uzun ömürlü feature branch'ler kullanılması","Ana dala sık ve küçük değişikliklerle entegrasyon yapılması","Test yapılmaması","Sadece release branch kullanılması","Kodun zip dosyasıyla taşınması"], a:1,
+ e:"Trunk-based: küçük değişiklikler ana dala sık entegre edilir → merge cehennemi yok, CI sürekli çalışır. Uzun ömürlü feature branch'ler bunun tam tersidir."},
+
+{g:15, t:"Canary Deployment", q:"Canary deployment ne anlama gelir?",
+ o:["Yeni sürümün önce küçük bir kullanıcı grubuna sunulması","Tüm veritabanının silinmesi","Eski sürümün hiçbir zaman kapatılmaması","Git geçmişinin silinmesi","Sadece manuel FTP upload yapılması"], a:0,
+ e:"Canary: yeni sürüm önce trafiğin küçük yüzdesine açılır; metrikler temizse kademeli yaygınlaştırılır, sorun varsa anında geri alınır."},
+
+{g:15, t:"Multi-Stage Build", q:"Docker multi stage build kullanımının temel avantajı nedir?",
+ o:["Daha büyük imaj oluşturmak","Derleme bağımlılıklarını son imajdan ayırarak daha küçük ve güvenli imaj üretmek","Kubernetes'i devre dışı bırakmak","Git tag üretmek","Terraform state kilitlemek"], a:1,
+ e:"Build aşaması (derleyici, SDK) ayrı stage'de kalır; son imaja yalnızca çalışan artefakt kopyalanır → 600 MB yerine <150 MB imaj, daha az güvenlik açığı."},
+
+{g:15, t:"Kubernetes Deployment", q:"Kubernetes'te Deployment nesnesinin temel görevi nedir?",
+ o:["Pod replikalarını ve uygulama rollout süreçlerini yönetmek","Git commit oluşturmak","Docker registry oluşturmak","Terraform provider yazmak","DNS alan adı satın almak"], a:0,
+ e:"Deployment: istenen replika sayısını korur (ReplicaSet üzerinden) ve rolling update/rollback süreçlerini yönetir."},
+
+{g:15, t:"Pipeline as Code", q:"Pipeline as Code kavramı neyi ifade eder?",
+ o:["CI/CD pipeline tanımlarının kod dosyalarıyla yazılıp sürüm kontrolünde tutulmasını","Pipeline'ın yalnızca sözlü olarak açıklanmasını","Testlerin elle yapılmasını","Kodun e-posta ile gönderilmesini","Sunucunun kapatılmasını"], a:0,
+ e:"Pipeline tanımı depodaki dosyadadır (.gitlab-ci.yml, Jenkinsfile, GitHub Actions workflow) → sürümlenir, review edilir, koda eşlik eder."},
+
+{g:15, t:"Configuration Drift", q:"Configuration drift nedir?",
+ o:["Ortamın kodda tanımlı istenen durumdan zamanla sapması","Git branch açılması","Docker image build edilmesi","CI runner kurulması","Pull request onayı verilmesi"], a:0,
+ e:"Drift: elle yapılan değişiklikler ortamı IaC tanımından uzaklaştırır. Çözüm: değişiklikler yalnızca kod üzerinden + GitOps reconciliation."},
+
+{g:15, t:"GitOps Araçları", q:"Aşağıdakilerden hangisi GitOps araçlarına örnek olarak verilebilir?",
+ o:["Argo CD ve Flux","Word ve Excel","Photoshop ve Illustrator","NTFS ve FAT32","SMTP ve POP3"], a:0,
+ e:"Argo CD ve Flux: Git'teki istenen durumu Kubernetes cluster'ına sürekli senkronlayan GitOps operatörleri."},
+
+/* ---------- GRUP 16 — Veri Merkezi Altyapısı ---------- */
+{g:16, t:"Tier Standartları", q:"Uptime Institute tarafından belirlenen Tier standartlarına göre, \"Eşzamanlı Bakım Yapılabilir\" (Concurrently Maintainable) özelliği taşıyan ve herhangi bir enerji/soğutma bileşeninin sistem kapatılmadan bakıma alınmasına olanak tanıyan minimum sınıf hangisidir?",
+ o:["Tier I","Tier II","Tier III","Tier IV","Tier V"], a:2,
+ e:"Tier III = concurrently maintainable: her bileşenin yedek yolu var, bakım için sistem kapatılmaz. Tier IV ayrıca fault tolerant'tır (tek arıza hizmeti etkilemez)."},
+
+{g:16, t:"RPO", q:"Bir kurumun Felaket Kurtarma Planında (DRP) yer alan \"RPO (Recovery Point Objective)\" metriği aşağıdakilerden hangisini ifade eder?",
+ o:["Sistemin felaket anından itibaren kaç saat içinde tekrar çalışır hale getirilmesi gerektiğini.",
+    "Felaket anından geriye dönük olarak kabul edilebilir maksimum veri kaybı miktarını/süresini.",
+    "Ana veri merkezi ile yedek veri merkezi arasındaki fiziksel mesafeyi.",
+    "Yüksek Erişilebilirlik (HA) mimarisinde sistemin failover geçiş süresini.",
+    "Veri merkezinde kullanılması gereken minimum soğutma kapasitesini."], a:1,
+ e:"RPO = kabul edilebilir maksimum VERİ KAYBI süresi (son yedek ile felaket arası). Süreyle ilgili olan diğer metrik RTO = sistemin tekrar ayağa kalkma süresi."},
+
+{g:16, t:"Redundancy", q:"Aşağıdaki veri merkezi yedeklilik (redundancy) mimarilerinden hangisi, donanım kaynaklarının verimli kullanılmadığı, ancak yönetimi daha kolay olduğu için geleneksel felaket kurtarma senaryolarında sıkça tercih edilen modeldir?",
+ o:["Active-Active (Aktif-Aktif)","Edge Computing (Uç Bilişim)","Fault Tolerance (Hata Toleransı)","Multi-Cloud Entegrasyonu","Active-Passive (Aktif-Pasif)"], a:4,
+ e:"Active-Passive: yedek site normalde boşta bekler (kaynak israfı) ama mimari basit ve yönetimi kolay. Active-Active iki site de çalışır → verimli ama karmaşık."},
+
+{g:16, t:"Edge Computing", q:"IoT cihazlarının ürettiği verilerin, merkezi bir veri merkezine (Cloud/On-Premise) gönderilmeden, verinin üretildiği yere fiziksel olarak en yakın noktada işlenerek gecikmenin (latency) milisaniyelerin altına düşürülmesini sağlayan bilişim konsepti nedir?",
+ o:["Software-Defined Networking (SDN)","Grid Computing","Edge Computing (Uç Bilişim)","Serverless Computing","Mainframe Computing"], a:2,
+ e:"Edge: işleme verinin üretildiği uca taşınır → ultra düşük gecikme, daha az bant genişliği. (Grup 6'daki soruyla aynı kavram — sınavda gelme ihtimali yüksek.)"},
+
+{g:16, t:"HA vs FT", q:"\"Hata Toleransı (Fault Tolerance - FT)\" mimarisinin, \"Yüksek Erişilebilirlik (High Availability - HA)\" mimarisinden en temel farkı aşağıdakilerden hangisidir?",
+ o:["FT mimarisinin, donanım arızalarında \"sıfır kesinti\" (zero downtime) sağlaması ve aktif sunucudaki işlemlerin mikrosaniye bazında yedek sunucuya kopyalanması.",
+    "HA mimarisinin sadece yazılımsal arızalara, FT mimarisinin ise sadece donanımsal arızalara karşı koruma sağlaması.",
+    "FT mimarisinin çok daha düşük bir bütçeyle kurulabilmesi ve donanım kaynaklarını daha verimli kullanması.",
+    "HA mimarisinde RPO değerinin sıfır, FT mimarisinde ise RPO değerinin en az 4 saat olması.",
+    "FT mimarisinin yalnızca bulut sistemlerde, HA mimarisinin ise yalnızca yerel sistemlerde kullanılabilmesi."], a:0,
+ e:"FT = sıfır kesinti: işlemler eşzamanlı (lockstep) yedek sunucuda da yürür; arızada geçiş hissedilmez. HA'da kısa bir failover kesintisi (saniyeler-dakikalar) kabul edilir. FT çok daha pahalıdır."},
+];
+
+/* ============================================================
+   KONU ÖZETLERİ — grup rapor/sunumlarından derlendi
+   ============================================================ */
+const GROUPS = {1:"Grup 1",2:"Grup 2",3:"Grup 3",4:"Grup 4",5:"Grup 5",6:"Grup 6",7:"Grup 7",8:"Grup 8",9:"Grup 9",10:"Grup 10",11:"Grup 11",12:"Grup 12",13:"Grup 13",14:"Grup 14",15:"Grup 15",16:"Grup 16"};
+const GCOLORS = {1:"var(--g1)",2:"var(--g2)",3:"var(--g3)",4:"var(--g4)",5:"var(--g5)",6:"var(--g6)",7:"var(--g7)",8:"var(--g8)",9:"var(--g9)",10:"var(--g10)",11:"var(--g11)",12:"var(--g12)",13:"var(--g13)",14:"var(--g14)",15:"var(--g15)",16:"var(--g16)"};
+const GNAMES = {1:"Ağ Temelleri & IP",2:"Ağ Güvenliği & Routing",3:"Sunucu Donanımı",4:"Sunucu İşletim Sistemleri",5:"Depolama & Yedekleme",6:"Sanallaştırma & Bulut",7:"DNS",8:"Web Sunucu Mimarileri",9:"E-Posta Sistemleri",10:"Mail Güvenliği & Kimlik",11:"Linux Sistem Güvenliği",12:"Log Yönetimi & İzleme",13:"Açık Kaynak Ekosistemi",14:"Kurumsal Açık Kaynak",15:"DevOps & CI/CD",16:"Veri Merkezi Altyapısı"};
+
+const SUMMARIES = [
+{g:1, t:'Ağ Temelleri & IP Yapıları', html:`
+<h2>Grup 1 — Ağ Temelleri, IP Adresleme &amp; Subnetting</h2><div class="sub">IPv4/IPv6 &middot; TCP/UDP/ICMP &middot; MAC &amp; ARP &middot; VLAN &middot; NAT/PAT &middot; DHCP</div>
+<h3>IP Adresleme</h3>
+<ul>
+<li><b>IP adresi:</b> 3. katmanda çalışan <b>mantıksal</b> adres; <b>Network ID + Host ID</b> bölümlerinden oluşur. Fiziksel adres MAC'tir (2. katman, 48 bit).</li>
+<li><b>IPv4:</b> 32 bit, noktalı ondalık (192.168.1.10). <b>IPv6:</b> 128 bit, hexadecimal; NAT ihtiyacını kaldırır, SLAAC ile otomatik yapılandırma sunar.</li>
+<li><b>Statik IP:</b> sunucu, yazıcı, kamera gibi sabit erişilmesi gereken cihazlara elle atanır. <b>Dinamik IP:</b> DHCP ile otomatik dağıtılır.</li>
+<li><b>Özel (private) bloklar:</b> 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 — internette yönlendirilmez, NAT ile çıkılır.</li>
+</ul>
+<h3>Subnetting</h3>
+<div class="kv">Alt ağ sayısı = 2<sup>ödünç bit</sup> &nbsp;|&nbsp; Host sayısı = 2<sup>host biti</sup> − 2<br>
+Örn: /24 → 8 alt ağ → 3 bit ödünç → <b>/27</b> → 2⁵−2 = <b>30 host</b>/alt ağ</div>
+<ul>
+<li><b>CIDR:</b> sınıfsız adresleme; /26, /27 gibi esnek maskeler.</li>
+<li><b>VLSM:</b> her alt ağa ihtiyacı kadar boyut — adres israfını önler.</li>
+</ul>
+<h3>Taşıma Katmanı: TCP vs UDP, ICMP</h3>
+<ul>
+<li><b>TCP:</b> bağlantılı, güvenilir, sıralı (3-way handshake). Web, e-posta, FTP, veritabanı.</li>
+<li><b>UDP:</b> bağlantısız, onaysız → düşük gecikme. Canlı ses/video, DNS sorgusu, oyun.</li>
+<li><b>ICMP:</b> hata/denetim mesajları. <code>ping</code> = Echo Request → Echo Reply. Port kavramı yoktur.</li>
+</ul>
+<h3>DHCP — DORA &amp; Lease</h3>
+<ul>
+<li>Süreç: <b>D</b>iscover → <b>O</b>ffer → <b>R</b>equest → <b>A</b>ck.</li>
+<li><b>Lease:</b> IP belirli süreliğine kiralanır. Sürenin yarısında (T1) yenileme denenir; sunucu ölse bile <b>kira süresi dolana kadar IP çalışır</b>.</li>
+<li><b>excluded-address:</b> havuzdan dağıtılmayacak adresler (gateway, sunucular). /24 ağda 50 adres hariç → 254−50 = 204 dağıtılabilir.</li>
+<li>Cisco'da havuzun <code>network</code> tanımı, isteğin geldiği arayüzün subnet'iyle <b>eşleşmek zorunda</b> — klasik yapılandırma hatası sorusu.</li>
+</ul>
+<h3>Diğer Yapı Taşları</h3>
+<ul>
+<li><b>ARP:</b> IP → MAC çözümleme (aynı yerel ağda).</li>
+<li><b>VLAN:</b> mantıksal ağ bölümleme → güvenlik + broadcast kontrolü.</li>
+<li><b>NAT/PAT:</b> özel IP'lerin tek genel IP üzerinden internete çıkması (PAT port bazlı çoklar).</li>
+<li><b>Cisco 3 katman:</b> Access (uç cihaz) → <b>Distribution (VLAN arası yönlendirme, politika, güvenlik)</b> → Core (hızlı omurga).</li>
+</ul>`},
+
+{g:2, t:'Ağ Güvenliği & Routing', html:`
+<h2>Grup 2 — Ağ Güvenliği, VPN &amp; Routing Protokolleri</h2><div class="sub">Firewall/ACL &middot; DHCP Snooping &amp; DAI &middot; Wi-Fi &middot; IPSec &middot; OSPF/EIGRP &middot; BGP/MPLS &middot; SDN</div>
+<h3>Firewall &amp; ACL</h3>
+<ul>
+<li>Firewall, kurum ağının dış ağlarla kesiştiği <b>sınır noktalarında</b> konumlanır; trafiği denetler ve filtreler.</li>
+<li>Teknikler: paket filtreleme → <b>stateful inspection</b> (bağlantı durumu izler) → uygulama katmanı denetimi.</li>
+<li>Güvenliğin 3 hedefi: <b>gizlilik, bütünlük, erişilebilirlik</b> (CIA).</li>
+</ul>
+<h3>Katman 2 Güvenliği</h3>
+<ul>
+<li><b>DHCP Snooping:</b> portları trusted/untrusted işaretler; sahte DHCP sunucularının Offer/ACK göndermesini engeller. IP–MAC–port tablosu tutar.</li>
+<li><b>Dynamic ARP Inspection (DAI):</b> ARP paketlerini bu tabloyla doğrular; uymayanı düşürür → <b>ARP spoofing / MitM</b> engellenir.</li>
+</ul>
+<h3>Wi-Fi Güvenliği</h3>
+<ul>
+<li><b>WPA2:</b> AES şifreleme — uzun yıllar standart. <b>WPA3:</b> daha güçlü kimlik doğrulama, parola tahmin saldırılarına dayanıklı.</li>
+<li>Kurumsalda parola yerine <b>802.1X + RADIUS</b>: istemci → AP → RADIUS → (AD/sertifika) → kullanıcı bazlı doğrulama.</li>
+</ul>
+<h3>VPN Teknolojileri</h3>
+<ul>
+<li><b>IPSec:</b> IP katmanında şifreleme + bütünlük + kaynak doğrulama.</li>
+<li><b>Transport Mode:</b> sadece payload şifreli, host-to-host. <b>Tunnel Mode:</b> paket komple kapsüllenir + yeni IP başlığı, <b>site-to-site</b> (gateway'ler arası).</li>
+<li><b>GRE / L2TP:</b> tünelleme yapar ama şifrelemez → IPSec ile birlikte kullanılır (GRE over IPSec, L2TP/IPSec).</li>
+</ul>
+<h3>Routing Protokolleri</h3>
+<div class="kv"><b>OSPF</b> → link-state, Dijkstra, area yapısı, üretici bağımsız<br>
+<b>EIGRP</b> → hibrit, DUAL algoritması, çok hızlı yakınsama, Cisco kökenli<br>
+<b>BGP</b>  → AS'ler arası, politika tabanlı, internetin omurgası<br>
+<b>MPLS</b> → etiket (label) anahtarlama → hızlı iletim, trafik mühendisliği</div>
+<h3>SDN, STP &amp; Diğerleri</h3>
+<ul>
+<li><b>SDN:</b> kontrol düzlemi ile veri düzlemini ayırır; merkezi kontrolcü, 3 katman (uygulama–kontrol–veri), programlanabilir ağ.</li>
+<li><b>STP:</b> switch ağlarındaki döngüleri engeller; root bridge seçilir, yedek bağlantılar bloklanır.</li>
+<li><b>VLAN Trunking (802.1Q):</b> birden çok VLAN tek fiziksel hat üzerinden etiketle taşınır.</li>
+<li><b>Ağ izleme:</b> SNMP, ICMP, NetFlow, Syslog ile veri toplanır. Araçlar: PRTG, Zabbix, Nagios, SolarWinds, Wireshark.</li>
+<li><b>Load Balancing:</b> yükü birden çok sunucuya dağıtır → performans + yüksek erişilebilirlik. En yaygın topoloji: yıldız.</li>
+</ul>`},
+
+{g:3, t:'Sunucu Donanımı', html:`
+<h2>Grup 3 — Sunucu Donanımı &amp; Temel Sistem Kavramları</h2><div class="sub">ECC RAM &middot; UEFI/BIOS &middot; bellek mimarisi &middot; log yönetimi &middot; yetkilendirme</div>
+<h3>Sunucu Belleği</h3>
+<ul>
+<li><b>ECC RAM:</b> bit hatalarını tespit edip <b>otomatik düzeltir</b> → veri bozulması ve çökme engellenir. 7/24 çalışan sunucularda standart; masaüstü RAM'inden ayıran ana özellik budur.</li>
+<li><b>Veritabanı sunucularında yüksek RAM:</b> disk, RAM'den kat kat yavaştır; sık erişilen veri ve indeksler bellekte (buffer/cache) tutulur → sorgular hızlanır.</li>
+</ul>
+<h3>UEFI vs BIOS</h3>
+<div class="kv"><b>BIOS</b> → 16-bit, MBR, ≤2.2 TB disk, klavye-only, yavaş POST<br>
+<b>UEFI</b> → 32/64-bit, GPT ile büyük disk desteği, <b>hızlı açılış</b>, <b>Secure Boot</b>, grafik arayüz + fare</div>
+<ul>
+<li><b>Secure Boot:</b> önyükleme zincirinde yalnızca imzalı/güvenilir yazılımın çalışmasına izin verir → bootkit koruması.</li>
+</ul>
+<h3>Log Yönetimi</h3>
+<ul>
+<li>Linux'ta loglar <code>/var/log</code> altında: <code>syslog</code>, <code>auth.log</code>, <code>kern.log</code>, <code>dmesg</code>…</li>
+<li>Karıştırma: <code>/etc</code> = yapılandırma, <code>/boot</code> = çekirdek/önyükleme, <code>/home</code> = kullanıcı dosyaları.</li>
+</ul>
+<h3>Yetkilendirme Modelleri</h3>
+<ul>
+<li><b>RBAC (Role-Based Access Control):</b> yetkiler kullanıcıya değil <b>role</b> atanır; kullanıcı role dahil edilir → yönetimi kolay, denetlenebilir.</li>
+<li>Çeldiricilere dikkat: DHCP (adres dağıtımı), RAID (disk yedekliliği), BIOS (donanım başlatma) yetkilendirme modeli <b>değildir</b>.</li>
+</ul>`},
+
+{g:4, t:'Sunucu İşletim Sistemleri', html:`
+<h2>Grup 4 — Sunucu Donanımı ve İşletim Sistemleri</h2><div class="sub">Windows Server vs Linux &middot; dağıtımlar &middot; dosya sistemleri &middot; bash/zsh &middot; izinler</div>
+<h3>Windows Server vs Linux</h3>
+<div class="kv"><b>Windows Server</b> → kapalı kaynak, lisans maliyeti, GUI ağırlıklı, Server Manager / AD entegrasyonu<br>
+<b>Linux</b> → açık kaynak, ücretsiz, az kaynak tüketir, <b>esnek &amp; özelleştirilebilir</b>, CLI ağırlıklı</div>
+<ul>
+<li><b>Server Manager:</b> Windows Server'da rollerin (AD DS, DNS, DHCP, IIS…) ve özelliklerin yönetildiği merkezi konsol.</li>
+<li><b>Linux dağıtımları:</b> Ubuntu, Debian, Red Hat (RHEL), AlmaLinux, Rocky… (Windows Server dağıtım <b>değildir</b> — klasik çeldirici).</li>
+</ul>
+<h3>Dosya Sistemleri</h3>
+<ul>
+<li>Windows: <b>NTFS</b> (izinler, journaling), FAT32/exFAT (taşınabilir).</li>
+<li>Linux <b>modüler</b> yaklaşır — amaca göre seçilir: <b>ext4</b> (genel/kararlı), <b>XFS</b> (büyük dosya, yüksek performans), <b>Btrfs</b> (CoW, snapshot).</li>
+</ul>
+<h3>Neden GUI Yok, CLI Var?</h3>
+<ul>
+<li>GUI sürekli <b>RAM/CPU tüketir</b>; sunucuda kaynak asıl servislere ayrılır → headless kurulum + SSH/CLI yönetim. Bonus: daha küçük saldırı yüzeyi.</li>
+<li>Kabuklar: <b>bash</b> (endüstri standardı), <b>zsh</b> (modern, eklentili interaktif alternatif).</li>
+</ul>
+<h3>Temel Komutlar &amp; İzinler</h3>
+<div class="kv"><b>pwd</b> bulunduğun dizin &nbsp; <b>cd</b> dizin değiştir &nbsp; <b>ls</b> listele &nbsp; <b>mkdir</b> dizin oluştur &nbsp; <b>grep</b> metin ara<br><br>
+chmod <b>5</b>54 → owner = 4(r)+1(x) = <b>okuma + çalıştırma</b><br>
+(rakamlar: 4=read, 2=write, 1=execute; sıra: owner-grup-diğerleri)</div>
+<h3>Servis Portları</h3>
+<div class="kv"><b>21</b> FTP &nbsp; <b>22</b> SSH &nbsp; <b>53</b> DNS &nbsp; <b>80</b> HTTP &nbsp; <b>443</b> HTTPS &nbsp; <b>8080</b> alternatif HTTP</div>`},
+
+{g:5, t:'Depolama & Yedekleme', html:`
+<h2>Grup 5 — Depolama Mimarileri &amp; Veritabanı Yedekleme Stratejileri</h2><div class="sub">3-2-1 &middot; RPO/RTO &middot; block/object storage &middot; Ceph &middot; LVM &middot; snapshot &middot; ransomware</div>
+<h3>Yedekleme Stratejisi</h3>
+<ul>
+<li><b>3-2-1 kuralı:</b> <b>3</b> kopya veri, <b>2</b> farklı ortam, <b>1</b> kopya offsite (uzak konum).</li>
+<li><b>RPO:</b> tolere edilebilecek maksimum <b>veri kaybı</b> süresi. <b>RTO:</b> sistemin ayağa kalkması için maksimum <b>kesinti</b> süresi.</li>
+<li>Kritik sistem hedefi: <b>RPO &lt; 15 dk, RTO &lt; 1 saat</b>. Yedekleme SLA başarı oranı: <b>≥ %99,5</b>.</li>
+<li><b>Full / Differential / Incremental:</b> incremental = <b>son yedekten</b> sonraki değişiklikler (zincir gerekir); differential = son <b>full</b>'dan sonrakiler.</li>
+</ul>
+<h3>Ransomware'e Karşı Yedek</h3>
+<ul>
+<li><b>Immutable (WORM) yedek:</b> süre dolana dek silinemez/değiştirilemez → fidye yazılımı yedeği bozamaz.</li>
+<li><b>Air-gapped (offline) yedek:</b> ağdan kopuk kopya — en etkili son savunma hattı. Online yedek ve aynı disk üzerindeki snapshot saldırıda şifrelenebilir.</li>
+</ul>
+<h3>Block vs Object Storage</h3>
+<div class="kv"><b>Block</b>  → düşük gecikme, yüksek IOPS → veritabanı, VM diski (iSCSI, RBD)<br>
+<b>Object</b> → RESTful API (<b>S3</b>/Swift), düz obje + metadata → arşiv, medya, statik içerik, yedek havuzu</div>
+<h3>Ceph</h3>
+<ul>
+<li>Dağıtık, ölçeklenebilir depolama. Bileşenler: <b>MON</b> (küme durumu, quorum), <b>OSD</b> (veri diski), <b>MDS</b> (CephFS metadata), <b>RGW</b> (S3/Swift object kapısı), <b>RBD</b> (block device).</li>
+<li>Veri yerleşimini <b>CRUSH algoritması</b> belirler — merkezi tablo yok, darboğaz yok.</li>
+<li>Kurulum kuralı: <b>en az 3 MON</b> + uygun replikasyon (genelde 3x).</li>
+<li><b>Erasure coding:</b> replikasyonla benzer dayanıklılığı <b>daha az kapasiteyle</b> sağlar; bedeli hesap yükü → soğuk veri için ideal.</li>
+</ul>
+<h3>LVM &amp; Disk Yönetimi</h3>
+<div class="kv">Disk/Partition → <b>PV</b> (Physical Volume) → <b>VG</b> (Volume Group) → <b>LV</b> (Logical Volume) → dosya sistemi</div>
+<ul>
+<li>Avantaj: diskler <b>dinamik genişletilebilir</b>, çalışırken VG'ye disk eklenir, snapshot alınabilir.</li>
+<li><b>fdisk</b> → MBR; <b>parted / gdisk</b> → GPT (2 TB üzeri diskler).</li>
+</ul>
+<h3>Snapshot</h3>
+<ul>
+<li><b>Snapshot ≠ Backup:</b> snapshot aynı storage üzerindedir; backup bağımsız ortamda saklanan ayrı kopyadır.</li>
+<li><b>Copy-on-Write:</b> snapshot anında veri kopyalanmaz, referans verilir; blok değişmeden önce eski hali ayrılır → saniyeler içinde snapshot.</li>
+<li><b>Crash-consistent</b> = elektrik kesilmiş gibi; <b>application-consistent</b> = uygulama tamponları flush edilip alınır → veritabanı için güvenli.</li>
+<li><b>Proxmox Backup Server:</b> deduplikasyon, şifreleme, incremental VM yedekleri, tape ve remote sync desteği.</li>
+</ul>`},
+
+{g:6, t:'Sanallaştırma & Bulut', html:`
+<h2>Grup 6 — Sanallaştırma, Konteynerler &amp; Bulut Bilişim</h2><div class="sub">KVM &middot; Proxmox &middot; LXC/Docker &middot; Kubernetes &middot; IaaS/PaaS/SaaS &middot; Edge</div>
+<h3>Hipervizör &amp; KVM</h3>
+<ul>
+<li><b>Tip 1</b> hipervizör doğrudan donanım üzerinde çalışır (KVM, ESXi, Hyper-V); <b>Tip 2</b> işletim sistemi üstünde (VirtualBox).</li>
+<li><b>KVM:</b> Linux çekirdeğini hipervizöre dönüştürür (donanım destekli tam sanallaştırma). Her VM <b>kendi çekirdeğini</b> çalıştırır → güçlü izolasyon, farklı OS'ler aynı hostta.</li>
+<li>KVM bellek/CPU <b>overcommitment destekler</b> — "sanal toplam fiziksel RAM'i geçemez" ifadesi <b>yanlıştır</b> (sınav tuzağı).</li>
+</ul>
+<h3>Proxmox VE &amp; HA</h3>
+<ul>
+<li><b>Proxmox VE:</b> KVM (tam sanallaştırma) + LXC (OS seviyesinde sanallaştırma) tek açık kaynak platformda, ücretsiz.</li>
+<li><b>Cluster + HA:</b> bir node arızalanınca üzerindeki VM'ler <b>diğer sağlıklı node'larda otomatik yeniden başlatılır</b> → iş sürekliliği. Paylaşımlı depolama + quorum ister.</li>
+</ul>
+<h3>Konteynerler</h3>
+<div class="kv"><b>LXC</b>    → sistem konteyneri (tam OS ortamı, init ile)<br>
+<b>Docker</b> → uygulama konteyneri (tek uygulama + bağımlılıkları)<br>
+İkisi de host çekirdeğini paylaşır → VM'den hafif, ama Windows çalıştıramaz</div>
+<h3>Orkestrasyon &amp; Bulut Modelleri</h3>
+<ul>
+<li><b>Kubernetes:</b> binlerce konteynerin otomatik dağıtımı, ölçeklenmesi, yük dengelemesi ve self-healing'i — <b>PaaS/CaaS</b> ortamlarının temel orkestratörü.</li>
+<li><b>IaaS</b> (altyapı: VM, ağ, disk) → <b>PaaS</b> (platform: çalıştırma ortamı) → <b>SaaS</b> (hazır yazılım). Private cloud için: OpenStack.</li>
+</ul>
+<h3>Edge Computing</h3>
+<ul>
+<li>Veriyi merkez buluta göndermek yerine <b>üretildiği kaynağa en yakın noktada</b> işler (IoT sensörü, baz istasyonu) → <b>düşük gecikme</b>, az bant genişliği.</li>
+</ul>
+<h3>Overcommitment</h3>
+<ul>
+<li>Fiziksel RAM/CPU'dan <b>fazlasının</b> VM'lere kağıt üzerinde atanması; VM'ler nadiren aynı anda zirve yapar → verimlilik.</li>
+<li><b>Risk:</b> eşzamanlı yoğun talep → <b>darboğaz (bottleneck)</b> ve performans çöküşü.</li>
+</ul>`},
+
+{g:7, t:'DNS', html:`
+<h2>Grup 7 — DNS: Alan Adı Sistemi</h2><div class="sub">hiyerarşi &middot; kayıt türleri &middot; BIND9/PowerDNS &middot; DNSSEC &middot; caching &middot; CDN</div>
+<h3>Temeller</h3>
+<ul>
+<li><b>DNS:</b> alan adlarını IP adreslerine çevirir. Standart sorgular <b>UDP/53</b>; zone transfer ve büyük yanıtlar TCP/53.</li>
+<li><b>Hiyerarşi:</b> <b>Root (.)</b> → TLD (.com, .tr) → Authoritative (alan adının kayıtları). En üstte root sunucular.</li>
+<li><b>Recursive sorgu:</b> <b>Resolver</b> tüm zinciri kullanıcı adına dolaşır ve sonucu önbellekler. Root/TLD yalnızca yönlendirir (iterative cevap).</li>
+<li><b>Caching:</b> kayıtlar TTL boyunca saklanır → hız + daha az trafik.</li>
+</ul>
+<h3>Kayıt Türleri</h3>
+<div class="kv"><b>A</b> IPv4 &nbsp; <b>AAAA</b> IPv6 &nbsp; <b>CNAME</b> ad→ad takma ad &nbsp; <b>MX</b> mail sunucusu &nbsp; <b>NS</b> yetkili sunucu<br>
+<b>SOA</b> zone başlangıcı (her zone'da ZORUNLU, tek adet) &nbsp; <b>PTR</b> ters çözümleme &nbsp; <b>TXT</b> SPF/DKIM vb.<br>
+DNSSEC: <b>RRSIG</b> = dijital imza &nbsp; <b>DNSKEY</b> = açık anahtar &nbsp; <b>DS</b> = üst zone özeti</div>
+<h3>Sunucu Yazılımları &amp; Güvenlik</h3>
+<ul>
+<li><b>BIND9:</b> klasik standart; zone'lar düz metin dosyalarında. <b>PowerDNS:</b> zone'ları SQL veritabanında tutar + REST API → servis sağlayıcı tercihi.</li>
+<li><b>DNS Amplification koruması:</b> recursion'ı dış IP'lere KAPAT (allow-recursion sadece iç ağ). Dış (external) DNS her zaman <b>authoritative-only</b> çalışır, asla recursive değil — klasik "hangisi yanlış" sorusu.</li>
+<li><b>İç DNS</b> dinamik (DDNS açık), <b>dış DNS</b> statik kayıtlı ve DMZ'de/bulutta barındırılır.</li>
+</ul>
+<h3>DNS vs Load Balancer &amp; CDN</h3>
+<ul>
+<li>DNS kullanıcıyı doğru <b>giriş noktasına</b> yönlendirir; load balancer o noktadaki trafiği <b>backend'lere dağıtır</b>.</li>
+<li><b>CDN:</b> içerik kullanıcıya en yakın edge'den gelir → düşük gecikme + origin yükü azalır.</li>
+</ul>`},
+
+{g:8, t:'Web Sunucu Mimarileri', html:`
+<h2>Grup 8 — Web Sunucu Mimarileri</h2><div class="sub">Apache vs Nginx &middot; C10K &middot; HAProxy &middot; TLS &middot; HTTP/2-3 &middot; CDN &middot; güvenlik</div>
+<h3>C10K &amp; Mimari Modeller</h3>
+<ul>
+<li><b>C10K problemi</b> (Dan Kegel, 1999): tek sunucuda 10.000 eşzamanlı bağlantı. Apache'nin bağlantı-başına-process/thread modeli burada tıkanır.</li>
+<li><b>Nginx çözümü:</b> <b>event-driven + non-blocking I/O</b> — az sayıda worker, binlerce bağlantı, düşük bellek.</li>
+<li><b>Node.js:</b> aynı prensip uygulama katmanında — tek thread + <b>Event Loop</b>.</li>
+<li>Apache performans ayarı: <code>AllowOverride None</code> → .htaccess taraması kapanır. Nginx: <code>sendfile on</code> → zero-copy dosya gönderimi.</li>
+<li><b>Tomcat</b> hafif Servlet container; <b>WildFly</b> tam Jakarta EE (EJB, JMS, JTA).</li>
+</ul>
+<h3>Yük Dengeleme — HAProxy</h3>
+<div class="kv"><b>Round Robin</b> sırayla dağıt &nbsp;|&nbsp; <b>Least Connections</b> en az aktif bağlantılı sunucuya<br>
+<b>IP Hash</b> aynı istemci hep aynı sunucuya (sticky) &nbsp;|&nbsp; + health-check, SSL termination, rate limiting</div>
+<h3>TLS &amp; Sertifika Yönetimi</h3>
+<ul>
+<li><b>Let's Encrypt:</b> 90 günlük ücretsiz sertifika → <b>certbot renew</b> cron/systemd timer ile otomatize edilir + web sunucusu auto-reload.</li>
+<li>HSTS, TLS 1.3, HTTPS SEO sinyali.</li>
+</ul>
+<h3>HTTP/2 → HTTP/3</h3>
+<ul>
+<li><b>HTTP/2:</b> multiplexing var ama tek TCP bağlantısı → paket kaybında <b>Head-of-Line Blocking</b> (tüm akışlar bekler).</li>
+<li><b>HTTP/3 (QUIC, UDP üstü):</b> bağımsız akışlar — kayıp yalnızca kendi akışını bekletir; TLS 1.3 + taşıma el sıkışması tek adımda, tanıdık sunucuya <b>0-RTT</b>.</li>
+<li>Gerçek zamanlı uygulamalarda (oyun, WebSocket) QUIC → tek paket kaybı tüm bağlantıyı dondurmaz.</li>
+</ul>
+<h3>Güvenlik</h3>
+<ul>
+<li><b>DDoS</b> → CIA'dan <b>erişilebilirliği</b> hedefler. Koruma: rate limiting, WAF, CDN (saldırıyı dağıtık emer + origin yükünü azaltır).</li>
+<li><b>SQL Injection</b> → en etkili önlem: <b>parametreli (prepared) sorgular</b>.</li>
+</ul>`},
+
+{g:9, t:'E-Posta Sistemleri', html:`
+<h2>Grup 9 — E-Posta Sistemleri</h2><div class="sub">MUA/MTA/MDA &middot; SMTP/IMAP/POP3 &middot; SPF/DKIM &middot; Postfix/Exim/Dovecot &middot; webmail</div>
+<h3>Mail Zinciri</h3>
+<div class="kv"><b>MUA</b> (istemci: Outlook, Thunderbird) → <b>MSA</b> (gönderim kabul, 587) → <b>MTA</b> (sunucular arası taşıma: Postfix, Exim, Sendmail) → <b>MDA</b> (yerel kutuya teslim: Dovecot) → MUA okur</div>
+<h3>Protokoller &amp; Portlar</h3>
+<div class="kv"><b>SMTP</b>  25 (sunucu↔sunucu) / 587 (istemci gönderimi, STARTTLS)<br>
+<b>IMAP</b>  143 / TLS <b>993</b> — posta sunucuda kalır, çoklu cihaz senkron, klasörleme sunucuda<br>
+<b>POP3</b>  110 / TLS <b>995</b> — indir-ve-sil, tek cihaz, çevrimdışı avantajı, senkron yok</div>
+<h3>Yazılımlar</h3>
+<ul>
+<li><b>Postfix:</b> modüler, güvenli, en yaygın MTA. <b>Exim:</b> monolitik, ACL motoru + string expansion → cPanel/paylaşımlı hosting standardı.</li>
+<li><b>Dovecot:</b> MDA + IMAP/POP3 sunucusu (Maildir/Mbox'a yazar).</li>
+<li><b>Webmail</b> (Roundcube, Snappymail): tarayıcıda çalışan MUA — arka planda IMAP/SMTP'ye bağlanan istemci katmanı.</li>
+<li><b>Zimbra:</b> Exchange'in açık kaynak alternatifi — webmail + takvim + mesajlaşma. <b>Outlook:</b> Exchange ile MAPI üzerinden derin entegrasyon (paylaşılan takvim, delegation).</li>
+</ul>
+<h3>Kimlik Doğrulama Standartları</h3>
+<ul>
+<li><b>SPF:</b> DNS TXT kaydında yetkili gönderici sunucular listelenir.</li>
+<li><b>DKIM:</b> içerik hash'i özel anahtarla imzalanır, açık anahtar DNS'te.</li>
+<li><b>DMARC:</b> SPF+DKIM üzerine politika ve raporlama katmanı.</li>
+</ul>`},
+
+{g:10, t:'Mail Güvenliği & Kimlik', html:`
+<h2>Grup 10 — Mail Güvenliği ve Kimlik Yönetimi</h2><div class="sub">IAM &middot; MFA &middot; AD/LDAP &middot; phishing/spoofing &middot; SPF/DKIM/DMARC derinlemesine</div>
+<h3>Kimlik Yönetimi (IAM)</h3>
+<ul>
+<li><b>Merkezi kimlik yönetimi:</b> hesaplar + erişim yetkileri tek merkezden (Active Directory, OpenLDAP).</li>
+<li><b>Authentication ≠ Authorization:</b> giriş yapabilmek kimlik doğrulama; klasöre erişememek <b>yetki</b> eksikliği. "Login OK ama Access Denied" = AuthN başarılı, AuthZ yok.</li>
+<li><b>AD'nin bel kemiği DNS'tir:</b> istemciler DC'leri DNS SRV kayıtlarıyla bulur; DNS yoksa domain girişi çalışmaz.</li>
+<li><b>MFA:</b> bilgi + sahiplik + biyometri faktörlerinden en az ikisi (örn. parola + SMS kodu).</li>
+</ul>
+<h3>Saldırı Türleri &amp; Spam Koruması</h3>
+<ul>
+<li><b>Spoofing:</b> gönderici adresinin birebir taklit edilmesi. <b>Phishing:</b> oltalama (sahte banka maili). Spoofing teknik taklit, phishing sosyal mühendislik eylemidir.</li>
+<li><b>Greylisting:</b> ilk denemeye geçici ret (4xx) — meşru MTA tekrar dener, spam botlar denemez.</li>
+<li>Diğerleri: blacklist/whitelist, rate limiting, content filtering.</li>
+</ul>
+<h3>SPF / DKIM / DMARC — Sınav Kritikleri</h3>
+<ul>
+<li><b>SPF lookup limiti = 10</b> (RFC 7208; aşılırsa permerror) — iç içe include tuzağı.</li>
+<li><b>DKIM:</b> içerik hash'i <b>private key ile imzalanır</b>; alıcı DNS'teki public key ile doğrular → bütünlük kanıtı.</li>
+<li><b>DMARC alignment:</b> SPF/DKIM geçse bile doğrulanan domain <b>From alanıyla hizalı</b> olmalı; yanlış alignment meşru postayı düşürür.</li>
+<li><b>Doğru DMARC sırası:</b> SPF+DKIM kur ve doğrula → <code>p=none</code> (izle) → <code>p=quarantine</code> → <code>p=reject</code>. Direkt reject'le başlamak = meşru posta kaybı.</li>
+</ul>`},
+
+{g:11, t:'Linux Sistem Güvenliği', html:`
+<h2>Grup 11 — Linux Sistem Güvenliği</h2><div class="sub">SELinux/AppArmor &middot; yama yönetimi &middot; SSH &middot; TLS &middot; 2FA &middot; Zero Trust</div>
+<h3>SELinux vs AppArmor</h3>
+<div class="kv"><b>SELinux</b> → label-based: nesnelere <b>inode düzeyinde</b> güvenlik etiketi (context). Red Hat ailesi varsayılanı. Daha granüler, daha zor.<br>
+<b>AppArmor</b> → path-based: kurallar <b>mutlak dosya yoluna</b> göre. Ubuntu/SUSE varsayılanı. Daha kolay.<br><br>
+Modlar: <b>Enforcing</b> = engelle + logla &nbsp;|&nbsp; <b>Permissive</b> = engelleme, sadece LOGLA (politika geliştirme) &nbsp;|&nbsp; <b>Disabled</b> = kapalı</div>
+<h3>Yama Yönetimi</h3>
+<ul>
+<li>Doğru sıra: <b>Test ortamı → Snapshot/Yedek → Bakım penceresinde uygula → Doğrula</b>. CVSS 9+ acildir ama sıra atlanmaz.</li>
+<li><code>dnf upgrade --security</code> → yalnızca güvenlik advisory'li paketler güncellenir; özellik güncellemesi riski yok.</li>
+</ul>
+<h3>SSH &amp; TLS</h3>
+<ul>
+<li>Port değişikliği → otomatik tarama botlarını eler (tek başına yetmez; key auth + fail2ban ile).</li>
+<li><b>Anahtar yerleşimi:</b> private key İSTEMCİDE kalır, public key sunucuda (authorized_keys). Key auth &gt; parola.</li>
+<li>TLS sertifika kontrolü → sunucunun kimliğini doğrular, MitM engeller.</li>
+</ul>
+<h3>2FA</h3>
+<ul>
+<li>Birbirinden bağımsız <b>en az iki farklı türde</b> faktör. İki parola = 2FA değil.</li>
+<li><b>SMS OTP riski: SIM Swapping</b> — numara saldırganın SIM'ine taşınır. TOTP uygulaması/donanım anahtarı daha güvenli.</li>
+</ul>
+<h3>Zero Trust</h3>
+<ul>
+<li><b>Mikro segmentasyon:</b> ağı küçük güvenlik bölgelerine ayır → lateral movement engellenir.</li>
+<li><b>Least Privilege:</b> kullanıcıya görevini yapacak minimum yetki (muhasebeci yalnızca muhasebe verisine erişir).</li>
+<li>Diğer ilkeler: sürekli doğrulama, cihaz kontrolü, MFA, sürekli izleme. "Asla güvenme, her zaman doğrula."</li>
+</ul>`},
+
+{g:12, t:'Log Yönetimi & İzleme', html:`
+<h2>Grup 12 — Log Yönetimi, İzleme &amp; SIEM</h2><div class="sub">ELK &middot; Graylog &middot; GELF &middot; Zabbix/Grafana &middot; SIEM &middot; Red Team</div>
+<h3>ELK Stack</h3>
+<div class="kv"><b>Elasticsearch</b> depolama + arama &nbsp;|&nbsp; <b>Logstash</b> toplama/işleme &nbsp;|&nbsp; <b>Kibana</b> görselleştirme/dashboard</div>
+<h3>Graylog</h3>
+<ul>
+<li><b>Message Journal:</b> loglar önce diske sıralı yazılır (Kafka'dan esinli) → log patlamasında RAM taşmaz, veri kaybolmaz.</li>
+<li><b>GELF:</b> Graylog'un JSON tabanlı log formatı — syslog'un 1024 byte sınırını aşar, sıkıştırma + chunking destekler.</li>
+</ul>
+<h3>İzleme Araçları</h3>
+<ul>
+<li><b>Zabbix:</b> veriyi KENDİSİ toplar (agent/SNMP) — uçtan uca izleme sistemi.</li>
+<li><b>Grafana:</b> veri TOPLAMAZ; Prometheus, Zabbix, Elasticsearch gibi harici kaynaklara bağlanıp görselleştirir.</li>
+</ul>
+<h3>SIEM &amp; Güvenlik Ekipleri</h3>
+<ul>
+<li><b>SIEM:</b> farklı kaynaklardan logları toplar, <b>korelasyon kurallarıyla</b> ilişkilendirir → tek olayda görünmeyen saldırı desenlerini tespit eder, alarm üretir.</li>
+<li><b>Red Team:</b> saldırıyı simüle eder (yetki yükseltme, lateral movement). <b>Blue Team:</b> savunur. <b>Threat Hunting:</b> proaktif iz arar.</li>
+</ul>`},
+
+{g:13, t:'Açık Kaynak Ekosistemi', html:`
+<h2>Grup 13 — Açık Kaynak Ekosistemi</h2><div class="sub">özgür yazılım vs açık kaynak &middot; lisanslar &middot; Git/GitHub/GitLab &middot; vakıflar</div>
+<h3>Felsefe</h3>
+<ul>
+<li><b>Özgür Yazılım (FSF/Stallman):</b> kullanıcı özgürlüğü = <b>etik</b> zorunluluk. <b>Açık Kaynak (OSI):</b> pragmatik mühendislik/ekonomik fayda.</li>
+<li><b>Açık kaynak ≠ bedava:</b> ticari satış serbesttir; şart kodun incelenebilir, değiştirilebilir, yeniden dağıtılabilir olması.</li>
+</ul>
+<h3>Lisanslar — En Kritik Ayrım</h3>
+<div class="kv"><b>Copyleft (GPL, AGPL):</b> "viral" — türev çalışma da AYNI lisansla açık kalmak ZORUNDA<br>
+<b>Permissive (MIT, BSD, Apache 2.0):</b> kapalı kaynak ticari üründe kullanmak serbest; telif bildirimi yeter<br>
+MIT = en sade ve popüler permissive &nbsp;|&nbsp; Apache 2.0 = MIT + patent koruması</div>
+<h3>Git Ekosistemi</h3>
+<ul>
+<li><b>Git</b> (Linus Torvalds, 2005): dağıtık versiyon kontrol <b>sistemi</b>. GitHub/GitLab/Bitbucket = Git barındıran <b>platformlar</b> — klasik karıştırma sorusu.</li>
+<li><b>Pull Request (Merge Request):</b> fork/branch'teki değişikliğin ana projeye alınması için inceleme + onay süreci.</li>
+<li><b>GitLab:</b> self-hosted kurulum + yerleşik CI/CD → kodunu dışarıda tutmak istemeyen kurumların tercihi.</li>
+</ul>
+<h3>Vakıflar &amp; Sürdürülebilirlik</h3>
+<ul>
+<li><b>Bus Factor:</b> proje kaç kişiye bağımlı? Düşükse devamlılık riski. Vakıflar bu riski kurumsallaştırarak çözer.</li>
+<li><b>Apache Software Foundation:</b> "Community over code" — <b>meritokrasi</b>: söz hakkı sponsorlukla değil, katkıyla kazanılır.</li>
+<li>Linux Foundation, CNCF: tarafsız geliştirme zemini, kurumsal güvence.</li>
+</ul>`},
+
+{g:14, t:'Kurumsal Açık Kaynak', html:`
+<h2>Grup 14 — Kurumsal Açık Kaynak Altyapıları</h2><div class="sub">Pardus/LiderAhenk &middot; vendor lock-in &middot; veri merkezi araçları &middot; DevOps &middot; monitoring</div>
+<h3>Pardus &amp; LiderAhenk</h3>
+<ul>
+<li><b>Pardus:</b> TÜBİTAK ULAKBİM'in ulusal işletim sistemi (2003-). 2013'te PISI'den <b>Debian tabanına</b> geçti.</li>
+<li><b>LiderAhenk</b> = AD + Group Policy + SCCM'in açık kaynak eşdeğeri. Mimari: <b>Lider</b> (Java sunucu) ↔ <b>XMPP</b> ↔ <b>Ahenk</b> (Python agent) + OpenLDAP.</li>
+<li>Ahenk yalnızca Pardus'a değil <b>Debian/Ubuntu'ya da kurulur</b> (sınav tuzağı). MEB'de <b>570.000+</b> bilgisayar bu sistemle yönetiliyor.</li>
+</ul>
+<h3>Vendor Lock-in</h3>
+<ul>
+<li>Türleri: teknik (özel format/API), veri (SaaS ihracı zor), ekosistem (M365 dominosu), sözleşme (taahhüt + ceza).</li>
+<li><b>CentOS krizi (2020):</b> Red Hat desteği kesti → topluluk 6 ayda <b>Rocky Linux + AlmaLinux</b> üretti = <b>fork özgürlüğü</b>, açık kaynağın en güçlü güvencesi.</li>
+<li>Diğer vakalar: Terraform→BSL → <b>OpenTofu</b>; Redis→SSPL → Valkey.</li>
+<li>Kaçınma: açık standartlar (PostgreSQL, ODF, OCI), Kubernetes ile çoklu bulut taşınabilirliği, sözleşme korumaları.</li>
+</ul>
+<h3>Veri Merkezi Araç Yığını</h3>
+<div class="kv"><b>KVM</b> çekirdek içi hypervisor &nbsp;|&nbsp; <b>Proxmox VE</b> KVM+LXC yönetim (HA, Ceph entegre)<br>
+<b>OpenStack</b> büyük ölçek IaaS (CERN 300k+ core) &nbsp;|&nbsp; <b>OVS</b> sanal switch/SDN<br>
+<b>Ceph</b> dağıtık depolama: MON (min 3, quorum) + OSD + MDS + RGW; <b>CRUSH</b> = merkezi dizinsiz deterministik yerleşim<br>
+<b>MinIO</b> S3 uyumlu hızlı nesne deposu &nbsp;|&nbsp; <b>HAProxy</b> L4/L7 yük dengeleme</div>
+<h3>DevOps + Monitoring Yığını</h3>
+<ul>
+<li>Docker (multi-stage build), Kubernetes (api-server/etcd/scheduler/kubelet), Ansible (agentless), OpenTofu (IaC), Argo CD (GitOps).</li>
+<li><b>Prometheus = pull</b> (hedefleri scrape eder) vs <b>Zabbix agent = push/active</b> (veriyi gönderir) — temel mimari fark sorusu.</li>
+<li>Grafana ekosistemi: Loki (log), Tempo (trace), Mimir (uzun vadeli metrik). Jaeger + OpenTelemetry = dağıtık izleme standardı.</li>
+</ul>`},
+
+{g:15, t:'DevOps & CI/CD', html:`
+<h2>Grup 15 — DevOps, CI/CD &amp; GitOps</h2><div class="sub">pipeline &middot; Docker &middot; Kubernetes &middot; Terraform &middot; Ansible &middot; deployment stratejileri</div>
+<h3>Temel Kavramlar</h3>
+<ul>
+<li><b>DevOps:</b> Dev + Ops iş birliği, otomasyon, hızlı geri bildirim.</li>
+<li><b>CI:</b> her commit otomatik build + test. <b>Continuous Delivery:</b> üretime geçiş <b>manuel onayla</b>. <b>Continuous Deployment:</b> testi geçen her şey <b>otomatik</b> üretime.</li>
+<li><b>Pipeline as Code:</b> pipeline tanımı depoda dosya olarak (.gitlab-ci.yml, Jenkinsfile) → sürümlenir, review edilir.</li>
+<li><b>Trunk-based development:</b> ana dala sık + küçük entegrasyonlar; uzun ömürlü feature branch'in tersi.</li>
+</ul>
+<h3>Konteyner &amp; Orkestrasyon</h3>
+<ul>
+<li><b>Docker image</b> = uygulama + bağımlılıkları içeren salt-okunur şablon; container = çalışan örneği.</li>
+<li><b>Multi-stage build:</b> derleme bağımlılıkları son imaja girmez → küçük + güvenli imaj.</li>
+<li><b>K8s Service:</b> pod'lara <b>sabit ağ erişimi</b> (pod IP'leri değişir). <b>K8s Deployment:</b> replika sayısı + rolling update/rollback yönetimi.</li>
+</ul>
+<h3>IaC &amp; Yapılandırma</h3>
+<ul>
+<li><b>IaC:</b> altyapı kod gibi sürümlenir, denetlenebilir, tekrarlanabilir.</li>
+<li><b>Terraform state:</b> koddaki tanım ↔ gerçek kaynak eşlemesi; remote state + kilit şart.</li>
+<li><b>Ansible agentless:</b> hedefe ajan kurulmaz — SSH/WinRM yeter.</li>
+<li><b>Configuration drift:</b> ortamın kodda tanımlı durumdan elle yapılan değişikliklerle sapması.</li>
+</ul>
+<h3>GitOps &amp; Deployment Stratejileri</h3>
+<ul>
+<li><b>GitOps:</b> Git = istenen durumun tek doğruluk kaynağı; <b>Argo CD ve Flux</b> cluster'ı Git'le sürekli eşitler.</li>
+<li><b>Canary deployment:</b> yeni sürüm önce küçük kullanıcı grubuna; metrik temizse kademeli yaygınlaştır.</li>
+</ul>`},
+
+{g:16, t:'Veri Merkezi Altyapısı', html:`
+<h2>Grup 16 — Veri Merkezi Altyapısı &amp; Felaket Kurtarma</h2><div class="sub">Tier standartları &middot; RPO/RTO &middot; HA vs FT &middot; active-active/passive &middot; edge</div>
+<h3>Uptime Institute Tier Standartları</h3>
+<div class="kv"><b>Tier I</b>  tek yol, yedeksiz<br>
+<b>Tier II</b>  kısmi yedeklilik (N+1 bileşen)<br>
+<b>Tier III</b>  <b>eşzamanlı bakım yapılabilir</b> — bileşen bakımı için sistem KAPATILMAZ<br>
+<b>Tier IV</b>  fault tolerant — tek arıza hizmeti hiç etkilemez</div>
+<h3>Felaket Kurtarma Metrikleri</h3>
+<ul>
+<li><b>RPO:</b> kabul edilebilir maksimum <b>veri kaybı</b> süresi (son yedek ↔ felaket anı).</li>
+<li><b>RTO:</b> sistemin tekrar çalışır hale gelmesi için kabul edilebilir maksimum <b>kesinti</b> süresi.</li>
+</ul>
+<h3>Yedeklilik Mimarileri</h3>
+<ul>
+<li><b>Active-Active:</b> iki site de canlı trafik alır → kaynak verimli ama yönetimi karmaşık.</li>
+<li><b>Active-Passive:</b> yedek site boşta bekler → kaynak israfı var ama <b>yönetimi kolay</b>; geleneksel DR tercihi.</li>
+</ul>
+<h3>HA vs Fault Tolerance — Kritik Ayrım</h3>
+<ul>
+<li><b>HA (High Availability):</b> arızada kısa <b>failover kesintisi</b> (saniyeler–dakikalar) kabul edilir.</li>
+<li><b>FT (Fault Tolerance):</b> <b>sıfır kesinti</b> — işlemler mikrosaniye bazında yedek sunucuya eşzamanlı kopyalanır (lockstep); arıza hissedilmez. Çok daha pahalı.</li>
+</ul>
+<h3>Edge Computing</h3>
+<ul>
+<li>Veri merkeze gönderilmez; <b>üretildiği yere en yakın noktada</b> işlenir → milisaniye altı gecikme. IoT/5G senaryolarının temeli. (Grup 6'da da soruldu — tekrar gelme ihtimali yüksek.)</li>
+</ul>`},
+];
+
+/* ===================== STATE & ENGINE ===================== */
+let pool=[], idx=0, answers=[], learn=false, autoTimer=null, finished=false, autoDelay=4;
+
+function filteredPool(){
+  const f=document.getElementById('filterSel').value;
+  if(f==='all') return QUESTIONS.slice();
+  const g=parseInt(f.replace('g',''));
+  return QUESTIONS.filter(q=>q.g===g);
+}
+
+function restart(){
+  stopAuto(); document.getElementById('autoChk').checked=false;
+  pool=filteredPool(); idx=0; finished=false;
+  answers=new Array(pool.length).fill(null);
+  render();
+}
+
+function toggleLearn(){
+  learn=document.getElementById('learnChk').checked;
+  document.getElementById('autoWrap').style.display = learn ? 'flex' : 'none';
+  if(!learn){ stopAuto(); document.getElementById('autoChk').checked=false; }
+  finished=false;
+  render();
+}
+
+function changeSpeed(v){
+  autoDelay=parseInt(v);
+  document.getElementById('autoSec').textContent=autoDelay+'s';
+  if(autoTimer) startAuto();
+}
+function toggleAuto(){
+  if(document.getElementById('autoChk').checked) startAuto(); else stopAuto();
+}
+function startAuto(){
+  stopAuto();
+  const badge=document.getElementById('autoBadge');
+  badge.textContent='▸ oto-geçiş aktif · '+autoDelay+'s';
+  badge.style.display='block';
+  autoTimer=setInterval(()=>{
+    if(idx < pool.length-1){ idx++; render(); }
+    else { stopAuto(); document.getElementById('autoChk').checked=false; }
+  },autoDelay*1000);
+}
+function stopAuto(){
+  if(autoTimer){ clearInterval(autoTimer); autoTimer=null; }
+  document.getElementById('autoBadge').style.display='none';
+}
+
+function pick(i){
+  if(learn || answers[idx]!==null) return;
+  answers[idx]=i;
+  render();
+}
+
+function go(d){
+  const n=idx+d;
+  if(n<0) return;
+  if(n>=pool.length){
+    if(!learn){ finished=true; stopAuto(); render(); }
+    return;
+  }
+  idx=n; render();
+}
+function jump(i){ finished=false; idx=i; render(); }
+
+function letter(i){ return String.fromCharCode(65+i); }
+
+function fmtQ(t){
+  /* [CFG]...[/CFG] bloklarını terminal görünümlü pre'ye çevir */
+  return t.replace(/\[CFG\]([\s\S]*?)\[\/CFG\]/g, (m,c)=>'<pre class="cfg">'+c+'</pre>');
+}
+
+function render(){
+  renderGrid();
+  const area=document.getElementById('qArea');
+  const fill=document.getElementById('pFill');
+  if(finished){ area.innerHTML=resultHTML(); fill.style.width='100%'; drawRing(); return; }
+  if(!pool.length){ area.innerHTML='<div class="qcard">Bu filtrede soru yok.</div>'; return; }
+  fill.style.width=Math.round((idx+1)/pool.length*100)+'%';
+  const q=pool[idx], ans=answers[idx];
+  let opts='';
+  q.o.forEach((o,i)=>{
+    let cls='opt';
+    if(learn){
+      cls+=' locked'+(i===q.a?' correct':'');
+    } else if(ans!==null){
+      cls+=' locked';
+      if(i===q.a) cls+=' correct';
+      else if(i===ans) cls+=' wrong';
+    }
+    opts+=`<div class="${cls}" onclick="pick(${i})"><span class="letter">${letter(i)}</span><span>${o}</span></div>`;
+  });
+  const showExpl = (learn || ans!==null) && q.e;
+  area.innerHTML=`
+  <div class="qcard" id="qcard" style="--gc:${GCOLORS[q.g]}">
+    <div class="badges">
+      <span class="badge grp" style="--gc:${GCOLORS[q.g]}">${GROUPS[q.g]} · ${GNAMES[q.g]}</span>
+      <span class="badge">${q.t}</span>
+    </div>
+    <div class="qtext"><span class="qno">[${String(idx+1).padStart(2,'0')}]</span> ${fmtQ(q.q)}</div>
+    <div class="opts">${opts}</div>
+    ${showExpl?`<div class="expl"><span class="tag">✓ DOĞRU CEVAP → ${letter(q.a)}</span>${q.e}</div>`:''}
+    <div class="navrow">
+      <button class="btn" onclick="go(-1)">← önceki</button>
+      <button class="btn primary" onclick="go(1)">${idx===pool.length-1 && !learn ? 'bitir → sonuç' : 'sonraki →'}</button>
+    </div>
+    <div class="counter">${idx+1} / ${pool.length}${!learn?` · cevaplanan: ${answers.filter(a=>a!==null).length}`:''}</div>
+    <div class="swipehint">mobilde sola/sağa kaydır · masaüstünde ← → tuşları</div>
+  </div>`;
+  attachSwipe();
+}
+
+function renderGrid(){
+  const g=document.getElementById('qGrid');
+  g.innerHTML=pool.map((q,i)=>{
+    let cls='qbox';
+    if(learn) cls+=' learn';
+    else if(answers[i]!==null) cls += answers[i]===q.a ? ' ok' : ' bad';
+    if(i===idx && !finished) cls+=' current';
+    return `<div class="${cls}" onclick="jump(${i})">${i+1}</div>`;
+  }).join('');
+}
+
+let lastPct=0;
+function resultHTML(){
+  const total=pool.length;
+  const correct=pool.reduce((s,q,i)=>s+(answers[i]===q.a?1:0),0);
+  const wrong=pool.reduce((s,q,i)=>s+(answers[i]!==null&&answers[i]!==q.a?1:0),0);
+  const empty=total-correct-wrong;
+  const pct=Math.round(correct/total*100);
+  lastPct=pct;
+  const col = pct>=70?'var(--ok)':pct>=50?'var(--amber)':'var(--bad)';
+  const msg = pct>=85?'Sınava hazırsın. Yanlış kalanları bir tur daha dön.'
+            : pct>=70?'İyi durumdasın — yanlışlarını haritadan bulup incele.'
+            : pct>=50?'Temel var ama eksikler belli. Özet sekmesine geri dön.'
+            : 'Önce konu özetlerini oku, sonra öğrenme moduyla tekrar geç.';
+  return `<div class="result">
+    <h2>Oturum Sonucu</h2>
+    <div class="ring-wrap">
+      <svg width="150" height="150" viewBox="0 0 150 150">
+        <circle class="ring-bg" cx="75" cy="75" r="64"/>
+        <circle class="ring-fg" id="ringFg" cx="75" cy="75" r="64" stroke="${col}"
+          stroke-dasharray="${(2*Math.PI*64).toFixed(1)}" stroke-dashoffset="${(2*Math.PI*64).toFixed(1)}"/>
+      </svg>
+      <div class="ring-txt"><span class="pct" style="color:${col}">%${pct}</span><span class="lbl">BAŞARI</span></div>
+    </div>
+    <div class="rmsg">${msg}</div>
+    <div class="rstats">
+      <div class="rstat"><div class="num g">${correct}</div><div class="lbl">doğru</div></div>
+      <div class="rstat"><div class="num r">${wrong}</div><div class="lbl">yanlış</div></div>
+      <div class="rstat"><div class="num y">${empty}</div><div class="lbl">boş</div></div>
+    </div>
+    <button class="btn primary" style="padding:12px 26px" onclick="restart()">↺ yeniden başla</button>
+    <button class="btn" style="padding:12px 18px; margin-left:8px" onclick="finished=false; idx=0; render()">soruları incele</button>
+  </div>`;
+}
+function drawRing(){
+  const r=document.getElementById('ringFg');
+  if(!r) return;
+  const C=2*Math.PI*64;
+  requestAnimationFrame(()=>{ r.style.strokeDashoffset=(C*(1-lastPct/100)).toFixed(1); });
+}
+
+/* ===================== SWIPE ===================== */
+let tx=0, ty=0;
+function attachSwipe(){
+  const c=document.getElementById('qcard');
+  if(!c) return;
+  c.addEventListener('touchstart',e=>{ tx=e.changedTouches[0].clientX; ty=e.changedTouches[0].clientY; },{passive:true});
+  c.addEventListener('touchend',e=>{
+    const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+    if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.5){
+      if(dx<0) go(1); else go(-1);
+    }
+  },{passive:true});
+}
+
+/* ===================== TABS & SUMMARIES ===================== */
+function switchTab(t){
+  document.getElementById('tabQuiz').classList.toggle('active',t==='quiz');
+  document.getElementById('tabSum').classList.toggle('active',t==='sum');
+  document.getElementById('quizView').style.display = t==='quiz'?'block':'none';
+  document.getElementById('sumView').style.display = t==='sum'?'block':'none';
+  if(t==='sum') stopAuto();
+  else if(learn && document.getElementById('autoChk').checked) startAuto();
+}
+
+let sumIdx=0;
+function renderSummaries(){
+  const pills=document.getElementById('sumPills');
+  pills.innerHTML=SUMMARIES.map((s,i)=>
+    `<button class="pill${i===sumIdx?' active':''}" style="--pc:${GCOLORS[s.g]}" onclick="showSum(${i})"><span class="dotc"></span>${GROUPS[s.g]} · ${s.t}</button>`).join('');
+  const s=SUMMARIES[sumIdx];
+  const card=document.getElementById('sumContent');
+  card.style.setProperty('--gc',GCOLORS[s.g]);
+  card.innerHTML=s.html;
+}
+function showSum(i){ sumIdx=i; renderSummaries(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+document.getElementById('sumView').addEventListener('touchstart',e=>{ tx=e.changedTouches[0].clientX; ty=e.changedTouches[0].clientY; },{passive:true});
+document.getElementById('sumView').addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.5){
+    if(dx<0 && sumIdx<SUMMARIES.length-1) showSum(sumIdx+1);
+    else if(dx>0 && sumIdx>0) showSum(sumIdx-1);
+  }
+},{passive:true});
+
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('quizView').style.display==='none') return;
+  if(e.key==='ArrowRight') go(1);
+  if(e.key==='ArrowLeft') go(-1);
+});
+
+restart();
+renderSummaries();
+</script>
+</body>
+</html>
